@@ -1,0 +1,1 @@
+-- The workspace tables are introduced in M2.

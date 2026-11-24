@@ -1,26 +1,36 @@
 import { ErrorState } from '@/components/layout/error-state'
 import { LoadingState } from '@/components/layout/loading-state'
-import type { Message } from '@/types/contract'
+import type { AgentInfo, Message } from '@/types/contract'
 import { useMessages } from '../hooks/use-messages'
 import { Composer } from './composer'
+import type { MentionRequest } from './composer-field'
 import { MessageItem } from './message-item'
 import { MessageList } from './message-list'
 
-export function ThreadContent({ workspaceKey, root }: { workspaceKey: string; root: Message }) {
+export function ThreadContent({ workspaceKey, root, agents, mention }: {
+  workspaceKey: string
+  root: Message
+  agents: AgentInfo[]
+  mention?: MentionRequest
+}) {
   const replies = useMessages(workspaceKey, root.channelId, root.id)
+  const count = replies.data?.messages.length ?? root.replyCount
 
   return (
     <>
-      <div className="max-h-56 shrink-0 overflow-auto border-b bg-muted/30 p-4">
-        <MessageItem message={root} />
+      <div className="max-h-56 shrink-0 overflow-auto border-b px-3 py-2">
+        <MessageItem message={root} agents={agents} />
       </div>
       {replies.isPending && <LoadingState className="p-4">Loading replies…</LoadingState>}
       {replies.isError && <ErrorState className="p-4" onRetry={() => void replies.refetch()} retrying={replies.isFetching}>
-        Could not load replies. {replies.error.message}
+        Couldn’t load replies.
       </ErrorState>}
       {replies.data && <>
-        <MessageList messages={replies.data.messages} empty="No replies yet." />
-        <Composer workspaceKey={workspaceKey} channelId={root.channelId} parentId={root.id} />
+        {count > 0 && <h3 className="border-b px-5 py-2 text-xs font-medium text-muted-foreground">
+          {count} {count === 1 ? 'reply' : 'replies'}
+        </h3>}
+        <MessageList messages={replies.data.messages} agents={agents} empty="No replies yet." />
+        <Composer workspaceKey={workspaceKey} channelId={root.channelId} parentId={root.id} agents={agents} mention={mention} />
       </>}
     </>
   )

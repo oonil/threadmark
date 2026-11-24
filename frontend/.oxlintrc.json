@@ -17,6 +17,7 @@
   "overrides": [
     {
       "files": [
+        "src/components/ui/badge.tsx",
         "src/components/ui/button.tsx",
         "src/components/ui/sidebar.tsx"
       ],

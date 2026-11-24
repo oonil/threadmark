@@ -1,15 +1,19 @@
-import { Hash } from 'lucide-react'
-import { channelPath, threadPath } from '@/app/paths'
+import { brand } from '@/app/brand'
+import { Hash, Link2 } from 'lucide-react'
+import { Link } from 'react-router'
+import { channelPath, threadPath, workspacePath } from '@/app/paths'
 import { ErrorState } from '@/components/layout/error-state'
 import { LoadingState } from '@/components/layout/loading-state'
-import { Composer, MessageList, ThreadPanel, useMessages } from '@/features/messages'
+import { Composer, MessageList, ThreadPanel, useMessages, type MentionRequest } from '@/features/messages'
 import { cn } from '@/lib/utils'
-import type { Channel } from '@/types/contract'
+import type { AgentInfo, Channel } from '@/types/contract'
 
-export function ChannelView({ workspaceKey, channel, messageId }: {
+export function ChannelView({ workspaceKey, channel, messageId, agents, mention }: {
   workspaceKey: string
   channel: Channel
   messageId?: string
+  agents: AgentInfo[]
+  mention?: MentionRequest
 }) {
   const query = useMessages(workspaceKey, channel.id)
   const list = query.data?.messages
@@ -18,22 +22,32 @@ export function ChannelView({ workspaceKey, channel, messageId }: {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
+      <title>{`${focusThread ? "Thread · " : ""}#${channel.name} · ${brand}`}</title>
       <main className={cn('min-w-0 flex-1 flex-col', focusThread ? 'hidden md:flex' : 'flex')}>
-        <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-4 sm:px-6">
-          <Hash aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <h1 className="truncate font-semibold">{channel.name}</h1>
+        <header className="flex min-h-15 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Hash aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            <h1 className="truncate text-lg font-semibold">{channel.name}</h1>
+          </div>
+          <Link className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:size-8"
+            aria-label="Share workspace" title="Share workspace" to={`${workspacePath(workspaceKey)}/share`}>
+            <Link2 aria-hidden className="size-4" />
+          </Link>
         </header>
         {query.isPending && <LoadingState className="p-6">Loading messages…</LoadingState>}
         {query.isError && <ErrorState className="p-6" onRetry={() => void query.refetch()} retrying={query.isFetching}>
-          Could not load messages. {query.error.message}
+          Couldn’t load messages.
         </ErrorState>}
         {list && <>
-          <MessageList messages={list} empty="No messages yet. Save a note or paste a link."
-            getThreadLink={(message) => threadPath(workspaceKey, channel.id, message.id)} />
-          <Composer workspaceKey={workspaceKey} channelId={channel.id} />
+          <MessageList messages={list} empty={`This is the start of #${channel.name}.`}
+            hint={agents.length ? `Paste a link or write a note. Mention @${agents[0].name} in a thread reply.` : 'Paste a link or write a note.'}
+            agents={agents} getThreadLink={(message) => threadPath(workspaceKey, channel.id, message.id)} />
+          <Composer workspaceKey={workspaceKey} channelId={channel.id} channelName={channel.name}
+            agents={agents} mention={focusThread ? undefined : mention} />
         </>}
       </main>
-      {focusThread && <ThreadPanel workspaceKey={workspaceKey} root={root} closePath={channelPath(workspaceKey, channel.id)} />}
+      {focusThread && <ThreadPanel workspaceKey={workspaceKey} root={root} closePath={channelPath(workspaceKey, channel.id)}
+        channelName={channel.name} agents={agents} mention={mention} />}
     </div>
   )
 }

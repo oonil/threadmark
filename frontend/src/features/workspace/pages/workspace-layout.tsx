@@ -9,7 +9,7 @@ import { WorkspaceFrame } from '../components/workspace-frame'
 import { useWorkspace } from '../hooks/use-workspace'
 import { saveWorkspace } from '../lib/saved-key'
 
-const sidebarStyle = { '--sidebar-width': '15rem' } as CSSProperties
+const sidebarStyle = { '--sidebar-width': '16.25rem' } as CSSProperties
 
 export function WorkspaceLayout() {
   const workspaceKey = useParams().key!
@@ -35,7 +35,7 @@ export function WorkspaceLayout() {
 
   return (
     <SidebarProvider key={workspaceKey} open style={sidebarStyle} className="h-dvh min-h-0 flex-col overflow-hidden">
-      <WorkspaceFrame workspaceKey={workspaceKey} channels={query.data.channels} />
+      <WorkspaceFrame workspaceKey={workspaceKey} channels={query.data.channels} agents={query.data.agents} />
     </SidebarProvider>
   )
 }

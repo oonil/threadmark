@@ -12,7 +12,10 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: 'ui-primitives', test: /node_modules\/@base-ui\// }],
+          groups: [
+            { name: 'ui-primitives', test: /node_modules\/(?:@base-ui\/|@radix-ui\/|cmdk\/)/ },
+            { name: 'markdown', test: /node_modules\/(?:react-markdown|remark-.*|micromark.*|mdast-.*|hast-.*|unified|vfile.*|unist-.*|decode-named-character-reference|character-entities)\// },
+          ],
         },
       },
     },

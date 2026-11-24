@@ -1,19 +1,28 @@
-import { Menu, Plane, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Outlet, useNavigate } from 'react-router'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { brand } from '@/app/brand'
 import { channelPath } from '@/app/paths'
 import { Button } from '@/components/ui/button'
 import { Sidebar, useSidebar } from '@/components/ui/sidebar'
-import { ChannelList, NewChannelDialog } from '@/features/channels'
-import type { ChannelOutletContext } from '@/features/channels'
-import type { Channel } from '@/types/contract'
+import { ChannelList, NewChannelDialog, type ChannelOutletContext } from '@/features/channels'
+import type { MentionRequest } from '@/features/messages'
+import type { AgentInfo, Channel } from '@/types/contract'
 import { useCacheChannel } from '../hooks/use-workspace'
+import { WorkspaceAgents } from './workspace-agents'
+import { WorkspaceMenu } from './workspace-menu'
 
 export type WorkspaceContext = ChannelOutletContext & { onCreate: () => void }
 
-export function WorkspaceFrame({ workspaceKey, channels }: ChannelOutletContext) {
+export function WorkspaceFrame({ workspaceKey, channels, agents }: {
+  workspaceKey: string
+  channels: Channel[]
+  agents: AgentInfo[]
+}) {
   const [createOpen, setCreateOpen] = useState(false)
+  const [selection, setSelection] = useState<{ route: string; mention: MentionRequest }>()
   const { isMobile, setOpenMobile } = useSidebar()
+  const location = useLocation()
   const navigate = useNavigate()
   const cacheChannel = useCacheChannel(workspaceKey)
 
@@ -28,23 +37,38 @@ export function WorkspaceFrame({ workspaceKey, channels }: ChannelOutletContext)
     void navigate(channelPath(workspaceKey, channel.id))
   }
 
+  function onAgentSelect(name: string) {
+    const route = location.pathname.includes('/c/') ? location.pathname : channels[0] && channelPath(workspaceKey, channels[0].id)
+    if (!route) return
+    const mention = { name, consume: () => setSelection((current) => current?.mention === mention ? undefined : current) }
+    setSelection({ route, mention })
+    setOpenMobile(false)
+    if (route !== location.pathname) void navigate(route)
+  }
+
+  const mention = selection?.route === location.pathname ? selection.mention : undefined
+
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-brand-header px-4 text-brand-foreground">
-        <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label="Open channels"
-          onClick={() => setOpenMobile(true)}><Menu aria-hidden /></Button>
-        <Link to="/" className="flex items-center gap-2 font-semibold"><Plane aria-hidden className="size-4" /> Go Fly</Link>
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-sidebar px-2 text-white md:hidden">
+        <Button variant="ghost" size="icon-sm" className="size-11 hover:bg-sidebar-accent hover:text-white"
+          aria-label="Open channels" onClick={() => setOpenMobile(true)}><Menu aria-hidden /></Button>
+        <Link to="/" className="text-base font-semibold">{brand}</Link>
       </header>
-      <div className="flex min-h-0 flex-1">
-        <Sidebar className="top-14 h-[calc(100dvh-3.5rem)]">
-          {isMobile && <div className="relative h-10 shrink-0">
-            <Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label="Close"
-              onClick={() => setOpenMobile(false)}><X aria-hidden /></Button>
-          </div>}
-          <ChannelList workspaceKey={workspaceKey} channels={channels} onCreate={openCreate}
-            onSelect={() => setOpenMobile(false)} />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <Sidebar className="h-dvh border-r">
+          <div className="flex min-h-15 shrink-0 items-center justify-between border-b border-sidebar-border px-3">
+            <WorkspaceMenu workspaceKey={workspaceKey} onSelect={() => setOpenMobile(false)} />
+            {isMobile && <Button variant="ghost" size="icon-sm" className="size-11 hover:bg-sidebar-accent hover:text-white"
+              aria-label="Close" onClick={() => setOpenMobile(false)}><X aria-hidden /></Button>}
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto pb-3">
+            <ChannelList workspaceKey={workspaceKey} channels={channels} onCreate={openCreate}
+              onSelect={() => setOpenMobile(false)} />
+            <WorkspaceAgents agents={agents} onSelect={onAgentSelect} />
+          </div>
         </Sidebar>
-        <Outlet context={{ workspaceKey, channels, onCreate: openCreate } satisfies WorkspaceContext} />
+        <Outlet context={{ workspaceKey, channels, agents, mention, onCreate: openCreate } satisfies WorkspaceContext} />
       </div>
       <NewChannelDialog workspaceKey={workspaceKey} open={createOpen} onOpenChange={setCreateOpen} onCreated={onCreated} />
     </>

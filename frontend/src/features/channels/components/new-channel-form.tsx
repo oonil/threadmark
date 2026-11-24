@@ -23,7 +23,7 @@ export function NewChannelForm({ workspaceKey, onCreated }: {
       <Input id="channel-name" value={name} maxLength={40} onChange={(event) => setName(event.target.value)}
         disabled={create.isPending} placeholder="e.g. reading-list" />
       {create.isError && <p role="alert" className="text-destructive">{create.error.message}</p>}
-      <Button className="justify-self-end" type="submit" disabled={!name.trim() || create.isPending}>
+      <Button className=" justify-self-end" type="submit" disabled={!name.trim() || create.isPending}>
         {create.isPending ? 'Creating…' : 'Create channel'}
       </Button>
     </form>

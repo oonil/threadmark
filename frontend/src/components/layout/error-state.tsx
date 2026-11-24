@@ -10,7 +10,7 @@ export function ErrorState({ children, className, onRetry, retrying }: {
 }) {
   return (
     <div className={cn('space-y-3', className)}>
-      <p role="alert">{children}</p>
+      <p role="alert" className="text-destructive">{children}</p>
       {onRetry && <Button onClick={onRetry} disabled={retrying}>Try again</Button>}
     </div>
   )

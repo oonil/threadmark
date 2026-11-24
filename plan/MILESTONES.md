@@ -41,7 +41,7 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 **BE only.**
 - Tables: `workspaces(id, key, sprite_name NULL, created_at)`, `channels(id, workspace_id, name, created_at, UNIQUE(workspace_id, name))`, `messages(id, channel_id, parent_id NULL, author, body, status, created_at)`.
 - Implement every endpoint in the contract except agent triggering: `POST /api/workspaces`, `GET /api/w/:key`, `POST .../channels`, `GET .../messages`, `POST .../messages`. `agentReply` is always `null` for now. `agents` in `GET /api/w/:key` returns an empty list through M3.
-- Layers: routes (validation, HTTP) call services (logic, SQL). Consistent error format.
+- Backend modules under `backend/src/modules/` use routes, controllers, services, and SQL repositories. Workspace resolution lives in `backend/src/middleware/workspace.ts` and error handling in `backend/src/shared/`.
 - Tests with vitest against an in-memory SQLite: create workspace, bad key 404, channel validation and duplicates, post and list messages, threads and `replyCount`.
 
 **Done when**
@@ -52,7 +52,7 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 
 ## M3: Frontend core, no agents (about 3 to 4 hours)
 **FE only.** Start after M2 is verified and committed.
-- `src/lib/api.ts`: typed fetch client, one function per endpoint. `src/lib/types.ts`: types copied from the contract.
+- Frontend feature APIs under `frontend/src/features/` use `frontend/src/lib/http.ts`. Contract types live in `frontend/src/types/contract.ts` and routes in `frontend/src/app/router.tsx`.
 - Landing: Create workspace (calls API, saves key in `localStorage`, navigates), Join box (accepts a raw key or a full URL, extracts the key), "Continue" shortcut.
 - Workspace layout: sidebar with channels and "New channel" dialog, main area with message list and composer, thread side panel (opens on click, shows replies and a reply composer).
 - Render HTTP and HTTPS URLs as clickable links and support direct thread URLs.
@@ -70,15 +70,15 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 **BE and FE in parallel** after M3 is verified and committed.
 
 **BE**
-- Agent registry (`reader` with good instructions) and a mention parser (`@name`, case-insensitive, known agents only).
-- Add a provider-independent runner with provider-specific calls behind an adapter. Wire it into `POST messages` for explicit mentions in thread replies and pass the triggering reply and thread context: save the user message, create a `pending` agent reply in the thread, return immediately, run the agent in the background, then update the reply to `done` or `error`.
+- In `backend/src/modules/agents/`, add instructions for `reader` and a case-insensitive parser for known mentions.
+- Add a provider-independent runner in the agents module with provider-specific calls behind an adapter. Wire the messages controller to the agents service for explicit mentions in thread replies. Pass the triggering reply and thread context, save a `pending` reply, return immediately, and update the reply to `done` or `error` when the run finishes.
 - Sprite is created lazily on the first agent run for the workspace, name stored in `workspaces.sprite_name`.
 - In-memory rate limits: per workspace (for example 10 runs per 10 minutes), per IP, and a global cap on number of Sprites. Over the limit gives an `error` reply, not a 429.
 - Concurrency: at most one running agent per workspace at a time (queue or reject with an `error` reply).
 - Tests with `runAgent` mocked.
 
 **FE**
-- Composer: typing `@` shows an agent picker from `GET /api/w/:key`.
+- The composer in `frontend/src/features/messages/` shows an agent picker from `GET /api/w/:key` when the user types `@`. Add the picker and agent badge under `frontend/src/features/agents/`.
 - Agent replies render with an agent badge. `pending` shows "thinking..." and the thread/message list polls every 2 seconds while anything is pending. `error` renders as an error state.
 - A thread panel opens automatically for the agent reply after posting a mention.
 
@@ -91,8 +91,8 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 
 ## M5: Share and polish (about 2 hours)
 **FE mostly, BE for small fixes.**
-- `/w/:key/share`: full link, Copy button, QR code (`qrcode.react`).
-- Sidebar "Open on another device" button opens the share view.
+- Implement the full link, Copy button, and QR code (`qrcode.react`) in the workspace feature's `share-page.tsx` for `/w/:key/share`.
+- Add an "Open on another device" action to the workspace sidebar in `frontend/src/features/workspace/`.
 - Mobile layout works (sidebar becomes a drawer, thread becomes a full-screen panel).
 - Empty states, favicon, page titles, basic dark mode via shadcn tokens.
 

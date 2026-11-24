@@ -6,11 +6,19 @@ Read first: `plan/SPEC.md`, `plan/API-CONTRACT.md`, `plan/MILESTONES.md`.
 
 ## Layout
 ```
-/agents.md          this file
+/AGENTS.md          this file
 /plan/              specs, contract, milestones (orchestrator owns these)
-/backend/           Hono + TypeScript + SQLite (see backend/agents.md)
-/frontend/          React + Vite + shadcn + react-router (see frontend/agents.md)
+/backend/src/       Hono bootstrap, middleware, shared code, db, and feature modules
+/backend/test/      Vitest tests organized by module
+/frontend/src/      React app setup, feature folders, shared components, and contract types
 ```
+
+Read `backend/AGENTS.md` or `frontend/AGENTS.md` before working in that folder.
+
+## Dependency rules
+
+- Backend routes wire middleware and validators to controllers. Controllers handle HTTP, services enforce business rules, and repositories own SQL. Cross-module access goes through services. Keep Hono out of services and repositories.
+- Frontend feature APIs use the shared HTTP client. Hooks own TanStack Query keys and cache behavior. Components and pages use hooks, and cross-feature imports go through each feature's `index.ts`. Keep generated shadcn primitives in `components/ui/` and shared layout components in `components/layout/`.
 
 ## Hard rules
 1. **Fly.io only.** App on Fly Machines, SQLite on a Fly Volume, agents on Fly Sprites, LLM through the Fly Ollama connector. No other hosting, databases, queues, auth providers or SaaS. Keep dependencies minimal.

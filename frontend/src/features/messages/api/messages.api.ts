@@ -1,0 +1,13 @@
+import { workspacePath } from '@/app/paths'
+import { json, request } from '@/lib/http'
+import type { Message } from '@/types/contract'
+
+const messagesPath = (key: string, id: string) => `${workspacePath(key)}/channels/${encodeURIComponent(id)}/messages`
+
+export const getMessages = (key: string, channelId: string, parentId?: string) =>
+  request<{ messages: Message[] }>(
+    messagesPath(key, channelId) + (parentId ? `?parentId=${encodeURIComponent(parentId)}` : ''),
+  )
+
+export const postMessage = (key: string, channelId: string, body: string, parentId?: string) =>
+  request<{ message: Message; agentReply: Message | null }>(messagesPath(key, channelId), json({ body, parentId }))

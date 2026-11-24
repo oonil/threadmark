@@ -1,7 +1,4 @@
-export const workspacePath = (key: string) => `/w/${encodeURIComponent(key)}`
-export const channelPath = (key: string, channelId: string) => `${workspacePath(key)}/c/${encodeURIComponent(channelId)}`
-export const threadPath = (key: string, channelId: string, messageId: string) =>
-  `${channelPath(key, channelId)}/t/${encodeURIComponent(messageId)}`
+import { workspacePath } from '@/app/paths'
 
 const keyPattern = /^[A-Za-z0-9_-]{24,}$/
 const workspacePattern = /^\/w\/([A-Za-z0-9_-]{24,})(?:\/c\/[A-Za-z0-9_-]+(?:\/t\/[A-Za-z0-9_-]+)?|\/share)?\/?$/

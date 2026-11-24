@@ -8,6 +8,15 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'ui-primitives', test: /node_modules\/@base-ui\// }],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     strictPort: true,

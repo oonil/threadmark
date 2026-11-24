@@ -1,49 +1,38 @@
 # Frontend rules
 
-Owner: frontend subagent. Edit only files inside `frontend/`. API behavior is defined in `../plan/API-CONTRACT.md`.
+The frontend subagent edits only `frontend/`. API behavior and types come from `../plan/API-CONTRACT.md`.
 
 ## Stack
-- Vite + React 19 + TypeScript (strict)
-- `react-router` v7 (library mode, `createBrowserRouter`)
-- Tailwind CSS + shadcn/ui (components live in `src/components/ui`, generated with the shadcn CLI)
-- TanStack Query for server state (polling via `refetchInterval`)
-- `qrcode.react` for the share QR code
-- `lucide-react` icons, `sonner` toasts
-- No other state library, no CSS-in-JS
+
+- Vite, React 19, strict TypeScript, and React Router v7 in library mode
+- Tailwind, shadcn/ui, Lucide icons, and Sonner
+- TanStack Query for server state
 
 ## Structure
+
 ```
-frontend/
-  package.json  tsconfig.json  vite.config.ts  index.html  components.json
-  src/
-    main.tsx            providers (QueryClient, RouterProvider, Toaster)
-    router.tsx          all routes
-    index.css           tailwind + shadcn tokens
-    lib/
-      api.ts            typed fetch client, one function per endpoint, throws ApiError
-      types.ts          types copied from the contract (Message, Channel, AgentInfo)
-      storage.ts        localStorage helpers for the saved workspace key (try/catch everything)
-      utils.ts          cn() and small helpers (extract key from a pasted URL)
-    components/
-      ui/               shadcn components
-      app-sidebar.tsx  message-list.tsx  message-item.tsx
-      composer.tsx  thread-panel.tsx  share-panel.tsx
-    hooks/
-      use-workspace.ts  use-messages.ts  (TanStack Query hooks)
-    pages/
-      landing.tsx  join.tsx  workspace-layout.tsx  workspace-home.tsx
-      channel.tsx  share.tsx  not-found.tsx
+src/
+  main.tsx           application mount
+  app/               providers, router table and paths
+  components/
+    layout/          shared page shell and loading, empty and error states
+    ui/              shadcn CLI primitives
+  features/
+    workspace/       landing, join, share route, and workspace shell
+    channels/        channel navigation, creation, and route view
+    messages/        channel messages, composers, and thread panel
+  hooks/             generated shadcn support hooks
+  lib/               shared HTTP client, ApiError, and utilities
+  pages/             route fallback
+  types/             API contract types
 ```
 
 ## Conventions
-- The workspace key always comes from the URL (`useParams`). Never keep it only in memory.
-- All network calls go through `lib/api.ts`. Components never call `fetch` directly.
-- Every query shows loading, empty and error states.
-- Polling: `refetchInterval: 2000` only while some message in view has `status === "pending"`, otherwise `false`.
-- `index.html` includes `<meta name="referrer" content="no-referrer">`.
-- Mobile first: sidebar becomes a drawer under `md`, thread panel becomes full screen.
-- Dev: Vite proxy `/api` to `http://localhost:8787`. Scripts: `dev`, `build`, `typecheck`, `lint`.
 
-## Never
-- Invent endpoints or fields that are not in the contract.
-- Store anything sensitive besides the workspace key in `localStorage`.
+- Keep network calls in each feature's `api/` directory. Feature hooks call the API and own the TanStack Query keys and cache mutations. Pages and components consume hooks.
+- Import other features only through their `index.ts` exports. Use the `@/` alias for shared and cross-feature imports.
+- Keep pages thin, files small, and app components outside `components/ui/`. Use shadcn CLI to add or update those generated primitives. The generated Sidebar and Dialog are exempt from the internal file-size target because the registry ships each as a single file.
+- Use Tailwind theme tokens and `cn()` for conditional classes. Provide loading, empty, and error states in every data view.
+- Read the workspace key from the route. Keep the last usable key in localStorage for Continue. Keep the no-referrer policy.
+- Use the shadcn Sidebar drawer below `md`. The thread panel takes over the channel pane on mobile.
+- Vite proxies `/api` to `http://localhost:8787`. Validate changes with `npm run typecheck && npm run lint && npm run build`.

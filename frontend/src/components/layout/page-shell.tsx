@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 
-export function Placeholder({ title }: { title: string }) {
+export function PageShell({ title }: { title: string }) {
   return (
     <main className="mx-auto max-w-2xl px-6 py-16">
       <h1 className="text-3xl font-semibold">{title}</h1>

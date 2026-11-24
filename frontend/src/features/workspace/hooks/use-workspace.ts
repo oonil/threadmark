@@ -1,0 +1,58 @@
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
+import { workspacePath } from '@/app/paths'
+import type { Channel, Workspace } from '@/types/contract'
+import { createWorkspace, getWorkspace } from '../api/workspace.api'
+import { saveWorkspace } from '../lib/saved-key'
+
+export const workspaceKeys = {
+  detail: (key: string) => ['workspace', key] as const,
+}
+
+const workspaceQuery = (key: string) => queryOptions({
+  queryKey: workspaceKeys.detail(key),
+  queryFn: () => getWorkspace(key),
+})
+
+export function useWorkspace(key: string) {
+  return useQuery(workspaceQuery(key))
+}
+
+export function useCreateWorkspace() {
+  const navigate = useNavigate()
+
+  return useMutation({
+    mutationFn: createWorkspace,
+    onSuccess: ({ key }) => {
+      saveWorkspace(key)
+      void navigate(workspacePath(key))
+    },
+  })
+}
+
+export function useJoinWorkspace() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ key, path }: { key: string; path: string }) => {
+      await queryClient.fetchQuery(workspaceQuery(key))
+      return { key, path }
+    },
+    onSuccess: ({ key, path }) => {
+      saveWorkspace(key)
+      void navigate(path)
+    },
+  })
+}
+
+export function useCacheChannel(key: string) {
+  const queryClient = useQueryClient()
+
+  return (channel: Channel) => {
+    const queryKey = workspaceKeys.detail(key)
+    queryClient.setQueryData<Workspace>(queryKey, (data) =>
+      data && { ...data, channels: [...data.channels, channel] })
+    void queryClient.invalidateQueries({ queryKey })
+  }
+}

@@ -1,10 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Send } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { messagesQuery } from '@/hooks/workspace-queries'
-import { postMessage } from '@/lib/api'
+import { Textarea } from '@/components/ui/textarea'
+import { usePostMessage } from '../hooks/use-post-message'
 
 export function Composer({ workspaceKey, channelId, parentId }: {
   workspaceKey: string
@@ -12,18 +11,11 @@ export function Composer({ workspaceKey, channelId, parentId }: {
   parentId?: string
 }) {
   const [body, setBody] = useState('')
-  const queryClient = useQueryClient()
-  const submitMessage = useMutation({
-    mutationFn: (text: string) => postMessage(workspaceKey, channelId, text, parentId),
-    onSuccess: () => {
-      setBody('')
-      void queryClient.invalidateQueries({ queryKey: messagesQuery(workspaceKey, channelId).queryKey.slice(0, 3) })
-    },
-  })
+  const submitMessage = usePostMessage(workspaceKey, channelId, parentId)
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (body.trim() && !submitMessage.isPending) submitMessage.mutate(body)
+    if (body.trim() && !submitMessage.isPending) submitMessage.mutate(body, { onSuccess: () => setBody('') })
   }
 
   const label = parentId ? 'Reply' : 'Message'
@@ -31,7 +23,7 @@ export function Composer({ workspaceKey, channelId, parentId }: {
   return (
     <form onSubmit={submit} className="shrink-0 border-t bg-background p-3 sm:p-4">
       <div className="rounded-xl border px-3 py-2 focus-within:border-ring">
-        <textarea className="block min-h-16 w-full resize-y bg-transparent py-1 text-sm outline-none"
+        <Textarea className="block min-h-16 w-full resize-y rounded-none border-0 bg-transparent px-0 py-1 text-sm outline-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent"
           aria-label={label} placeholder={parentId ? 'Write a reply…' : 'Write a message or paste a link…'}
           value={body} maxLength={8000} disabled={submitMessage.isPending}
           onChange={(event) => setBody(event.target.value)} />

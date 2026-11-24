@@ -1,12 +1,11 @@
 import { Bell, Menu, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { brand } from '@/app/brand'
 import { channelPath, notificationsPath } from '@/app/paths'
 import { Button } from '@/components/ui/button'
 import { Sidebar, useSidebar } from '@/components/ui/sidebar'
 import { ChannelList, NewChannelDialog, type ChannelOutletContext } from '@/features/channels'
-import type { MentionRequest } from '@/features/messages'
 import { cn } from '@/lib/utils'
 import type { AgentInfo, Channel } from '@/types/contract'
 import { useCacheChannel } from '../hooks/use-workspace'
@@ -21,9 +20,7 @@ export function WorkspaceFrame({ workspaceKey, channels, agents }: {
   agents: AgentInfo[]
 }) {
   const [createOpen, setCreateOpen] = useState(false)
-  const [selection, setSelection] = useState<{ route: string; mention: MentionRequest }>()
   const { isMobile, setOpenMobile } = useSidebar()
-  const location = useLocation()
   const navigate = useNavigate()
   const cacheChannel = useCacheChannel(workspaceKey)
 
@@ -37,17 +34,6 @@ export function WorkspaceFrame({ workspaceKey, channels, agents }: {
     setCreateOpen(false)
     void navigate(channelPath(workspaceKey, channel.id))
   }
-
-  function onAgentSelect(name: string) {
-    const route = location.pathname.includes('/c/') ? location.pathname : channels[0] && channelPath(workspaceKey, channels[0].id)
-    if (!route) return
-    const mention = { name, consume: () => setSelection((current) => current?.mention === mention ? undefined : current) }
-    setSelection({ route, mention })
-    setOpenMobile(false)
-    if (route !== location.pathname) void navigate(route)
-  }
-
-  const mention = selection?.route === location.pathname ? selection.mention : undefined
 
   return (
     <>
@@ -73,10 +59,10 @@ export function WorkspaceFrame({ workspaceKey, channels, agents }: {
             </nav>
             <ChannelList workspaceKey={workspaceKey} channels={channels} onCreate={openCreate}
               onSelect={() => setOpenMobile(false)} />
-            <WorkspaceAgents agents={agents} onSelect={onAgentSelect} />
+            <WorkspaceAgents workspaceKey={workspaceKey} agents={agents} onSelect={() => setOpenMobile(false)} />
           </div>
         </Sidebar>
-        <Outlet context={{ workspaceKey, channels, agents, mention, onCreate: openCreate, onChannelUpdated: cacheChannel } satisfies WorkspaceContext} />
+        <Outlet context={{ workspaceKey, channels, agents, onCreate: openCreate, onChannelUpdated: cacheChannel } satisfies WorkspaceContext} />
       </div>
       <NewChannelDialog workspaceKey={workspaceKey} open={createOpen} onOpenChange={setCreateOpen} onCreated={onCreated} />
     </>

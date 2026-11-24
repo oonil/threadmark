@@ -96,6 +96,7 @@ type AgentRun = {
 | `/w/:key/c/:channelId` | Channel: message list, composer, thread panel |
 | `/w/:key/c/:channelId/t/:messageId` | Same, with a thread open |
 | `/w/:key/notifications` | Agent run history with links to threads |
+| `/w/:key/agents/:agentName` | Agent details, availability, and invocation instructions |
 | `/w/:key/share` | Share link, copy button, QR code |
 | anything else or bad key | Not found page with a link to `/` |
 

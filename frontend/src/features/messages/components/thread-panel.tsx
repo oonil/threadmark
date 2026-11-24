@@ -3,16 +3,14 @@ import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ErrorState } from '@/components/layout/error-state'
 import type { AgentInfo, Message } from '@/types/contract'
-import type { MentionRequest } from './composer-field'
 import { ThreadContent } from './thread-content'
 
-export function ThreadPanel({ workspaceKey, root, closePath, channelName, agents, mention }: {
+export function ThreadPanel({ workspaceKey, root, closePath, channelName, agents }: {
   workspaceKey: string
   root?: Message
   closePath: string
   channelName: string
   agents: AgentInfo[]
-  mention?: MentionRequest
 }) {
   const navigate = useNavigate()
   useEffect(() => {
@@ -37,7 +35,7 @@ export function ThreadPanel({ workspaceKey, root, closePath, channelName, agents
           <X aria-hidden className="size-4" />
         </Link>
       </header>
-      {root ? <ThreadContent key={root.id} workspaceKey={workspaceKey} root={root} agents={agents} mention={mention} /> :
+      {root ? <ThreadContent key={root.id} workspaceKey={workspaceKey} root={root} agents={agents} /> :
         <ErrorState className="p-6">Thread not found.</ErrorState>}
     </aside>
   )

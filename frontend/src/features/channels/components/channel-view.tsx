@@ -4,17 +4,16 @@ import { Link } from 'react-router'
 import { channelPath, threadPath, workspacePath } from '@/app/paths'
 import { ErrorState } from '@/components/layout/error-state'
 import { LoadingState } from '@/components/layout/loading-state'
-import { Composer, MessageList, ThreadPanel, useMessages, type MentionRequest } from '@/features/messages'
+import { Composer, MessageList, ThreadPanel, useMessages } from '@/features/messages'
 import { cn } from '@/lib/utils'
 import type { AgentInfo, Channel } from '@/types/contract'
 import { EditChannelDialog } from './edit-channel-dialog'
 
-export function ChannelView({ workspaceKey, channel, messageId, agents, mention, onUpdated }: {
+export function ChannelView({ workspaceKey, channel, messageId, agents, onUpdated }: {
   workspaceKey: string
   channel: Channel
   messageId?: string
   agents: AgentInfo[]
-  mention?: MentionRequest
   onUpdated: (channel: Channel) => void
 }) {
   const query = useMessages(workspaceKey, channel.id)
@@ -51,11 +50,11 @@ export function ChannelView({ workspaceKey, channel, messageId, agents, mention,
             hint={agents.length ? `Paste a link or write a note. Mention @${agents[0].name} in a thread reply.` : 'Paste a link or write a note.'}
             agents={agents} getThreadLink={(message) => threadPath(workspaceKey, channel.id, message.id)} />
           <Composer workspaceKey={workspaceKey} channelId={channel.id} channelName={channel.name}
-            agents={agents} mention={focusThread ? undefined : mention} />
+            agents={agents} />
         </>}
       </main>
       {focusThread && <ThreadPanel workspaceKey={workspaceKey} root={root} closePath={channelPath(workspaceKey, channel.id)}
-        channelName={channel.name} agents={agents} mention={mention} />}
+        channelName={channel.name} agents={agents} />}
     </div>
   )
 }

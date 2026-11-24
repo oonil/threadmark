@@ -3,15 +3,13 @@ import { LoadingState } from '@/components/layout/loading-state'
 import type { AgentInfo, Message } from '@/types/contract'
 import { useMessages } from '../hooks/use-messages'
 import { Composer } from './composer'
-import type { MentionRequest } from './composer-field'
 import { MessageItem } from './message-item'
 import { MessageList } from './message-list'
 
-export function ThreadContent({ workspaceKey, root, agents, mention }: {
+export function ThreadContent({ workspaceKey, root, agents }: {
   workspaceKey: string
   root: Message
   agents: AgentInfo[]
-  mention?: MentionRequest
 }) {
   const replies = useMessages(workspaceKey, root.channelId, root.id)
   const count = replies.data?.messages.length ?? root.replyCount
@@ -30,7 +28,7 @@ export function ThreadContent({ workspaceKey, root, agents, mention }: {
           {count} {count === 1 ? 'reply' : 'replies'}
         </h3>}
         <MessageList messages={replies.data.messages} agents={agents} empty="No replies yet." />
-        <Composer workspaceKey={workspaceKey} channelId={root.channelId} parentId={root.id} agents={agents} mention={mention} />
+        <Composer workspaceKey={workspaceKey} channelId={root.channelId} parentId={root.id} agents={agents} />
       </>}
     </>
   )

@@ -1,14 +1,12 @@
 import { Send } from 'lucide-react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { MentionPicker } from '@/features/agents'
 import { cn } from '@/lib/utils'
 import type { AgentInfo } from '@/types/contract'
 import { isAgentMention, splitMessageTokens } from '../lib/message-tokens'
-
-export type MentionRequest = { name: string; consume: () => void }
 
 const composerText = 'px-3 py-2 text-base leading-6 md:text-sm md:leading-5'
 
@@ -17,9 +15,8 @@ function findMention(body: string, cursor: number) {
   return match ? { query: match[1], start: cursor - match[1].length - 1 } : null
 }
 
-export function ComposerField({ agents = [], mention, channelName, reply = false, pending = false, error, onSend }: {
+export function ComposerField({ agents = [], channelName, reply = false, pending = false, error, onSend }: {
   agents?: AgentInfo[]
-  mention?: MentionRequest
   channelName?: string
   reply?: boolean
   pending?: boolean
@@ -66,15 +63,6 @@ export function ComposerField({ agents = [], mention, channelName, reply = false
       field.setSelectionRange(from + replacement.length, from + replacement.length)
     })
   }
-
-  useEffect(() => {
-    if (!mention) return
-    const frame = requestAnimationFrame(() => {
-      insertMention(mention.name, true)
-      mention.consume()
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [mention])
 
   useLayoutEffect(() => {
     const field = input.current

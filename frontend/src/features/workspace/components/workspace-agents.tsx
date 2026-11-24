@@ -1,10 +1,14 @@
 import { Bot, ChevronDown } from 'lucide-react'
+import { NavLink } from 'react-router'
+import { agentPath } from '@/app/paths'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { cn } from '@/lib/utils'
 import type { AgentInfo } from '@/types/contract'
 
-export function WorkspaceAgents({ agents, onSelect }: {
+export function WorkspaceAgents({ workspaceKey, agents, onSelect }: {
+  workspaceKey: string
   agents: AgentInfo[]
-  onSelect: (name: string) => void
+  onSelect: () => void
 }) {
   if (agents.length === 0) return null
 
@@ -18,12 +22,13 @@ export function WorkspaceAgents({ agents, onSelect }: {
         <CollapsibleContent>
           <ul className="space-y-0.5">
             {agents.map((agent) => <li key={agent.name}>
-              <button type="button" onClick={() => onSelect(agent.name)}
-                className="flex min-h-8 w-full items-center gap-2 rounded-md px-3 text-left text-sm hover:bg-sidebar-accent hover:text-white max-md:min-h-11">
+              <NavLink to={agentPath(workspaceKey, agent.name)} onClick={onSelect}
+                className={({ isActive }) => cn('flex min-h-8 w-full items-center gap-2 rounded-md px-3 text-sm max-md:min-h-11',
+                  isActive ? 'bg-sidebar-primary font-medium text-sidebar-primary-foreground' : 'hover:bg-sidebar-accent hover:text-white')}>
                 <span className="grid size-5 shrink-0 place-items-center rounded bg-white/10"><Bot aria-hidden className="size-3" /></span>
                 {agent.name}
                 {agent.available === false && <span className="ml-auto text-xs opacity-80">Unavailable</span>}
-              </button>
+              </NavLink>
             </li>)}
           </ul>
         </CollapsibleContent>

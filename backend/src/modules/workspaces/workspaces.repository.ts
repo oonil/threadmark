@@ -9,6 +9,7 @@ export function createWorkspacesRepository(database: Database.Database) {
   )
 
   return {
+    transaction: (operation: () => void) => database.transaction(operation)(),
     findByKey: (key: string) => findByKey.get(key),
     insert: (id: string, key: string, createdAt: string) => insert.run(id, key, createdAt),
   }

@@ -24,3 +24,9 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 
 CREATE INDEX IF NOT EXISTS messages_by_thread ON messages (channel_id, parent_id, created_at);
+
+CREATE TRIGGER IF NOT EXISTS protect_default_channel
+BEFORE DELETE ON channels WHEN OLD.name = 'unsorted'
+BEGIN
+  SELECT RAISE(ABORT, 'The unsorted channel cannot be deleted');
+END;

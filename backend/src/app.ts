@@ -18,8 +18,8 @@ import { createWorkspacesService } from './modules/workspaces/workspaces.service
 import { handleError, notFound } from './shared/error-handler.js'
 
 export function createApp(database: Database.Database) {
-  const workspaces = createWorkspacesService(createWorkspacesRepository(database))
   const channels = createChannelsService(createChannelsRepository(database))
+  const workspaces = createWorkspacesService(createWorkspacesRepository(database), channels)
   const messages = createMessagesService(createMessagesRepository(database))
   const workspaceController = createWorkspacesController(workspaces, channels, listAgents)
 

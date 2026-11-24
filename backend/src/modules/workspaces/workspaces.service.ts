@@ -1,14 +1,23 @@
 import { AppError } from '../../shared/errors.js'
+import { defaultChannelName } from '../../shared/default-channel.js'
 import { createId, createWorkspaceKey } from '../../shared/ids.js'
+import type { ChannelsService } from '../channels/channels.service.js'
 import type { createWorkspacesRepository } from './workspaces.repository.js'
 
 export type WorkspacesService = ReturnType<typeof createWorkspacesService>
 
-export function createWorkspacesService(repository: ReturnType<typeof createWorkspacesRepository>) {
+export function createWorkspacesService(
+  repository: ReturnType<typeof createWorkspacesRepository>,
+  channels: ChannelsService,
+) {
   return {
     create() {
       const key = createWorkspaceKey()
-      repository.insert(createId(), key, new Date().toISOString())
+      const id = createId()
+      repository.transaction(() => {
+        repository.insert(id, key, new Date().toISOString())
+        channels.create(id, defaultChannelName)
+      })
       return { key }
     },
     resolveId(key: string) {

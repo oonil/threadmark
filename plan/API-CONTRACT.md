@@ -34,12 +34,12 @@ type AgentInfo = { name: string; description: string };   // e.g. { name: "reade
 `200 { "ok": true }`
 
 ### POST /api/workspaces
-Creates a workspace. Body: none.
+Creates a workspace with a built-in, non-deletable `unsorted` channel. Body: none.
 `201 { "key": "<24+ chars>" }`
 
 ### GET /api/w/:key
 `200 { "channels": Channel[], "agents": AgentInfo[] }`
-Channels ordered by createdAt ascending. 404 for an unknown key. Through M3, `agents` is an empty list.
+The `unsorted` channel appears first. Other channels are ordered by createdAt ascending. 404 for an unknown key. Through M3, `agents` is an empty list.
 
 ### POST /api/w/:key/channels
 Body: `{ "name": string }` (1 to 40 chars, trimmed, lowercase letters/digits/dashes only, unique within the workspace).
@@ -76,7 +76,7 @@ Adding an agent = adding one entry. The frontend gets the list from `GET /api/w/
 |---|---|
 | `/` | Landing: create workspace, join box, "continue" if a key is saved |
 | `/join` | Join box (paste a key or full link) |
-| `/w/:key` | Redirects to the first channel, or an empty state |
+| `/w/:key` | Redirects to the built-in `unsorted` channel |
 | `/w/:key/c/:channelId` | Channel: message list, composer, thread panel |
 | `/w/:key/c/:channelId/t/:messageId` | Same, with a thread open |
 | `/w/:key/share` | Share link, copy button, QR code |

@@ -25,3 +25,11 @@ curl -fsS --get --data-urlencode "parentId=$root_id" "$messages"
 ```
 
 The workspace response lists the notes channel. The channel listing shows the saved link with a reply count of one. The thread listing shows the reply.
+
+## Backend structure
+
+`src/index.ts` loads configuration and starts the server. `src/app.ts` wires feature modules and workspace middleware. The `db/` folder owns the SQLite client, schema, and migration.
+
+Workspace, channel, and message routes call controllers, controllers call services, and services call repositories. Repositories contain SQL. Services enforce business rules and use other modules through their services. Shared errors, validation, and contract types are in `src/shared/`.
+
+Run `npm run typecheck`, `npm test`, and `npm run build` from `backend/` to verify the backend.

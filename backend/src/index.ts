@@ -1,7 +1,7 @@
 import { serve } from '@hono/node-server'
 import { createApp } from './app.js'
-import { openDatabase } from './db/index.js'
-import { loadEnv } from './env.js'
+import { openDatabase } from './db/client.js'
+import { loadEnv } from './config/env.js'
 
 const env = loadEnv(process.env)
 const database = openDatabase(env.DATABASE_PATH)

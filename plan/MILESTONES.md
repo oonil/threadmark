@@ -31,22 +31,16 @@ Can run **BE and FE in parallel**.
 
 ---
 
-## M1: Sprite spike (about 2 to 3 hours, riskiest part)
-Independent of M0 once `backend/` exists. **BE only.** Full brief: `plan/MILESTONE-1.md`.
+## M1 — Skipped
 
-**Done when** (see that file for details)
-- [ ] `npm run spike -- "Summarize: ..."` prints a real model reply from inside a Sprite via the Ollama connector.
-- [ ] Second run reuses the Sprite and is faster. No secrets inside the Sprite.
-- [ ] `plan/findings.md` answers the six questions.
-
-Human prerequisites are in `plan/MILESTONE-1.md`. If a prerequisite is missing, the subagent stops and reports it instead of faking the result.
+Build and verify the core workspace in M2 and M3 before introducing agents. The Sprite spike brief remains available for reference.
 
 ---
 
 ## M2: Backend core API, no agents (about 2 hours)
 **BE only.**
 - Tables: `workspaces(id, key, sprite_name NULL, created_at)`, `channels(id, workspace_id, name, created_at, UNIQUE(workspace_id, name))`, `messages(id, channel_id, parent_id NULL, author, body, status, created_at)`.
-- Implement every endpoint in the contract except agent triggering: `POST /api/workspaces`, `GET /api/w/:key`, `POST .../channels`, `GET .../messages`, `POST .../messages`. `agentReply` is always `null` for now. `agents` in `GET /api/w/:key` returns the registry list (with `reader`).
+- Implement every endpoint in the contract except agent triggering: `POST /api/workspaces`, `GET /api/w/:key`, `POST .../channels`, `GET .../messages`, `POST .../messages`. `agentReply` is always `null` for now. `agents` in `GET /api/w/:key` returns an empty list through M3.
 - Layers: routes (validation, HTTP) call services (logic, SQL). Consistent error format.
 - Tests with vitest against an in-memory SQLite: create workspace, bad key 404, channel validation and duplicates, post and list messages, threads and `replyCount`.
 
@@ -57,10 +51,11 @@ Human prerequisites are in `plan/MILESTONE-1.md`. If a prerequisite is missing, 
 ---
 
 ## M3: Frontend core, no agents (about 3 to 4 hours)
-**FE only.** Needs M2 running locally (or start in parallel and test once M2 lands).
+**FE only.** Start after M2 is verified and committed.
 - `src/lib/api.ts`: typed fetch client, one function per endpoint. `src/lib/types.ts`: types copied from the contract.
 - Landing: Create workspace (calls API, saves key in `localStorage`, navigates), Join box (accepts a raw key or a full URL, extracts the key), "Continue" shortcut.
 - Workspace layout: sidebar with channels and "New channel" dialog, main area with message list and composer, thread side panel (opens on click, shows replies and a reply composer).
+- Render HTTP and HTTPS URLs as clickable links and support direct thread URLs.
 - Not found page for a bad key. Loading and error states for every request.
 - `<meta name="referrer" content="no-referrer">` in `index.html`.
 
@@ -72,11 +67,11 @@ Human prerequisites are in `plan/MILESTONE-1.md`. If a prerequisite is missing, 
 ---
 
 ## M4: Agents end to end (about 3 to 4 hours)
-**BE and FE in parallel** (contract is fixed).
+**BE and FE in parallel** after M3 is verified and committed.
 
 **BE**
 - Agent registry (`reader` with good instructions) and a mention parser (`@name`, case-insensitive, known agents only).
-- `runAgent` from M1 wired into `POST messages`: save the user message, create a `pending` agent reply in the thread, return immediately, run the agent in the background, then update the reply to `done` or `error`.
+- Add a provider-independent runner with provider-specific calls behind an adapter. Wire it into `POST messages` for explicit mentions in thread replies and pass the triggering reply and thread context: save the user message, create a `pending` agent reply in the thread, return immediately, run the agent in the background, then update the reply to `done` or `error`.
 - Sprite is created lazily on the first agent run for the workspace, name stored in `workspaces.sprite_name`.
 - In-memory rate limits: per workspace (for example 10 runs per 10 minutes), per IP, and a global cap on number of Sprites. Over the limit gives an `error` reply, not a 429.
 - Concurrency: at most one running agent per workspace at a time (queue or reject with an `error` reply).
@@ -88,7 +83,7 @@ Human prerequisites are in `plan/MILESTONE-1.md`. If a prerequisite is missing, 
 - A thread panel opens automatically for the agent reply after posting a mention.
 
 **Done when**
-- [ ] Post a note with a link plus `@reader summarize this`: a pending reply appears in the thread, then turns into a real summary.
+- [ ] Post a note with a link and reply in its thread with `@reader summarize this`: a pending reply appears in the thread, then turns into a real summary.
 - [ ] Rate limit and failure paths show a friendly error in the UI.
 - [ ] No API keys or tokens appear in any response, log or the Sprite.
 

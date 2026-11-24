@@ -133,7 +133,7 @@ The workspace key is always in the URL, so any link works on any device (there i
 
 ## 7. Agent run flow
 
-1. User posts a message containing `@reader ...`.
+1. User posts a thread reply containing an explicit `@reader ...` mention.
 2. Backend saves the message, then parses the mention.
 3. Backend loads the agent config and builds a payload:
    ```json
@@ -142,7 +142,7 @@ The workspace key is always in the URL, so any link works on any device (there i
 4. Backend gets or creates the workspace Sprite.
 5. Backend calls `sprite.exec('node agent.js')` and passes the payload (stdin or a file).
 6. `agent.js` calls the model through the Ollama gateway and prints JSON `{ "reply": "..." }`.
-7. Backend saves the reply as a message with `author = "agent:reader"` and `parent_id` set to the triggering message.
+7. Backend saves the agent reply with `author = "agent:reader"` and the same thread root as the triggering reply.
 
 ### agent.js (inside the Sprite)
 - Reads the payload.
@@ -179,13 +179,11 @@ The workspace key is always in the URL, so any link works on any device (there i
 
 ## 10. Build order
 
-1. **Sprite spike:** script that creates a Sprite, installs `agent.js`, and gets a reply through the Ollama gateway. (Riskiest part, do first.)
-2. **Backend:** schema, endpoints, mention parsing, exec call, rate limits.
-3. **Frontend:** workspace create/join, channel list, message list, thread panel, composer.
-4. **Deploy** the App on Fly with a volume.
-5. **Demo:** 60-second video, post on X/Bluesky/LinkedIn/Reddit tagging @flydotio, then submit the form.
-
----
+1. Scaffold the backend and frontend.
+2. Build and verify the core SQLite API for workspaces, channels, messages, and thread replies.
+3. Verify the complete workspace flow in the browser, including reopening a workspace in a second profile.
+4. Add explicit agent mentions in thread replies. Route provider calls through a backend adapter and pass the triggering reply and thread context. Validate the first provider integration in this milestone.
+5. Add sharing and mobile polish, deploy on Fly, and submit the demo.
 
 ## 11. Definition of done
 

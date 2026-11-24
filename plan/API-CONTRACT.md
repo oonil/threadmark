@@ -39,14 +39,14 @@ Creates a workspace. Body: none.
 
 ### GET /api/w/:key
 `200 { "channels": Channel[], "agents": AgentInfo[] }`
-Channels ordered by createdAt ascending. 404 for an unknown key.
+Channels ordered by createdAt ascending. 404 for an unknown key. Through M3, `agents` is an empty list.
 
 ### POST /api/w/:key/channels
 Body: `{ "name": string }` (1 to 40 chars, trimmed, lowercase letters/digits/dashes only, unique within the workspace).
 `201 Channel`. Invalid or duplicate name: 400 `BAD_REQUEST`.
 
 ### GET /api/w/:key/channels/:channelId/messages
-Query: `parentId` (optional).
+Query: `parentId` (optional). Both message endpoints return 404 `NOT_FOUND` if the channel is absent or outside the workspace. On either endpoint a supplied `parentId` must identify a top-level message in the same channel. An invalid parent returns 400 `BAD_REQUEST`.
 - Without `parentId`: top-level messages of the channel, oldest first, with `replyCount`.
 - With `parentId`: the replies of that thread, oldest first (the root is not included).
 `200 { "messages": Message[] }`
@@ -54,14 +54,18 @@ Query: `parentId` (optional).
 ### POST /api/w/:key/channels/:channelId/messages
 Body: `{ "body": string, "parentId"?: string }` (body 1 to 8000 chars).
 `201 { "message": Message, "agentReply": Message | null }`
-- If the body contains `@<agentName>` for a known agent, the backend also creates an agent reply and returns it as `agentReply` with `status: "pending"`.
-- The agent reply is always a thread reply: its `parentId` is the thread root (`parentId` of the posted message if present, otherwise the posted message's id).
+- Through M3, mentions are saved as text and `agentReply` is always `null`.
+
+### Deferred agent behavior (M4)
+
+- An explicit `@<agentName>` mention for a known agent in a thread reply triggers an agent reply with `status: "pending"`. The runner receives the triggering reply and thread context through a provider adapter.
+- The agent reply uses the same `parentId` as the triggering reply.
 - The agent runs in the background. When it finishes, the same message row is updated: `body` becomes the reply text and `status` becomes `"done"`, or `"error"` with a short human-readable error as the body.
 - Clients learn about completion by polling the messages endpoint (every 2 seconds while any visible message is `pending`). No websockets.
 - Rate limit exceeded on agent runs: the user message is still saved, `agentReply` is a message with `status: "error"` and body explaining the limit. Do not return 429 for this case.
 - Unknown `@names` are ignored (plain text).
 
-## Agent registry (backend code, not a table)
+## Deferred agent registry (M4)
 ```ts
 { name: "reader", description: "Summarize a note or a saved link", instructions: "..." }
 ```

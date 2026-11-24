@@ -1,7 +1,7 @@
 import { workspacePath } from '@/app/paths'
 
 const keyPattern = /^[A-Za-z0-9_-]{24,}$/
-const workspacePattern = /^\/w\/([A-Za-z0-9_-]{24,})(?:\/c\/[A-Za-z0-9_-]+(?:\/t\/[A-Za-z0-9_-]+)?|\/share)?\/?$/
+const workspacePattern = /^\/w\/([A-Za-z0-9_-]{24,})(?:\/c\/[A-Za-z0-9_-]+(?:\/t\/[A-Za-z0-9_-]+)?|\/(?:share|notifications))?\/?$/
 
 export function parseWorkspace(value: string) {
   const input = value.trim()

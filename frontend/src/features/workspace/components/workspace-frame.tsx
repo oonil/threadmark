@@ -1,12 +1,13 @@
-import { Menu, X } from 'lucide-react'
+import { Bell, Menu, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { brand } from '@/app/brand'
-import { channelPath } from '@/app/paths'
+import { channelPath, notificationsPath } from '@/app/paths'
 import { Button } from '@/components/ui/button'
 import { Sidebar, useSidebar } from '@/components/ui/sidebar'
 import { ChannelList, NewChannelDialog, type ChannelOutletContext } from '@/features/channels'
 import type { MentionRequest } from '@/features/messages'
+import { cn } from '@/lib/utils'
 import type { AgentInfo, Channel } from '@/types/contract'
 import { useCacheChannel } from '../hooks/use-workspace'
 import { WorkspaceAgents } from './workspace-agents'
@@ -50,25 +51,32 @@ export function WorkspaceFrame({ workspaceKey, channels, agents }: {
 
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-sidebar px-2 text-white md:hidden">
+      <header className="flex h-14 shrink-0 items-center gap-2 bg-sidebar px-2 text-white md:hidden">
         <Button variant="ghost" size="icon-sm" className="size-11 hover:bg-sidebar-accent hover:text-white"
           aria-label="Open channels" onClick={() => setOpenMobile(true)}><Menu aria-hidden /></Button>
         <Link to="/" className="text-base font-semibold">{brand}</Link>
       </header>
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <Sidebar className="h-dvh border-r">
-          <div className="flex min-h-15 shrink-0 items-center justify-between border-b border-sidebar-border px-3">
+        <Sidebar className="h-dvh">
+          <div className="flex min-h-15 shrink-0 items-center justify-between px-3">
             <WorkspaceMenu workspaceKey={workspaceKey} onSelect={() => setOpenMobile(false)} />
             {isMobile && <Button variant="ghost" size="icon-sm" className="size-11 hover:bg-sidebar-accent hover:text-white"
               aria-label="Close" onClick={() => setOpenMobile(false)}><X aria-hidden /></Button>}
           </div>
           <div className="min-h-0 flex-1 overflow-auto pb-3">
+            <nav aria-label="Workspace activity" className="px-3 pt-3">
+              <NavLink to={notificationsPath(workspaceKey)} onClick={() => setOpenMobile(false)}
+                className={({ isActive }) => cn('flex min-h-8 items-center gap-2 rounded-md px-3 py-1.5 text-sm max-md:min-h-11',
+                  isActive ? 'bg-sidebar-primary font-medium text-sidebar-primary-foreground' : 'hover:bg-sidebar-accent hover:text-white')}>
+                <Bell aria-hidden className="size-4 shrink-0 opacity-80" />Notifications
+              </NavLink>
+            </nav>
             <ChannelList workspaceKey={workspaceKey} channels={channels} onCreate={openCreate}
               onSelect={() => setOpenMobile(false)} />
             <WorkspaceAgents agents={agents} onSelect={onAgentSelect} />
           </div>
         </Sidebar>
-        <Outlet context={{ workspaceKey, channels, agents, mention, onCreate: openCreate } satisfies WorkspaceContext} />
+        <Outlet context={{ workspaceKey, channels, agents, mention, onCreate: openCreate, onChannelUpdated: cacheChannel } satisfies WorkspaceContext} />
       </div>
       <NewChannelDialog workspaceKey={workspaceKey} open={createOpen} onOpenChange={setCreateOpen} onCreated={onCreated} />
     </>

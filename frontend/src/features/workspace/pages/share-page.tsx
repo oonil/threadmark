@@ -1,5 +1,6 @@
 import { brand } from '@/app/brand'
 import { Copy, Link2 } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { workspacePath } from '@/app/paths'
@@ -10,7 +11,11 @@ import type { WorkspaceContext } from '../components/workspace-frame'
 export function SharePage() {
   const { workspaceKey } = useOutletContext<WorkspaceContext>()
   const workspace = workspacePath(workspaceKey)
-  const link = new URL(workspace, window.location.origin).href
+  const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+  const networkOrigin = import.meta.env.DEV && isLocalhost
+    ? document.querySelector<HTMLMetaElement>('meta[name="threadmark-network-origin"]')?.content
+    : undefined
+  const link = new URL(workspace, networkOrigin || window.location.origin).href
   const [status, setStatus] = useState('')
 
   async function copyLink() {
@@ -35,6 +40,16 @@ export function SharePage() {
           <Button type="button" onClick={() => void copyLink()}><Copy aria-hidden />Copy link</Button>
         </div>
         <p role="status" className="mt-2 text-sm text-muted-foreground">{status}</p>
+        {isLocalhost && !networkOrigin ? (
+          <p className="mt-5 text-sm text-muted-foreground">
+            This address only works on this computer. Open {brand} using the Network URL printed by Vite,
+            then return to this page to get a QR code your phone can scan.
+          </p>
+        ) : (
+          <figure className="mt-6 w-fit rounded-lg bg-white p-3">
+            <QRCodeSVG value={link} size={192} marginSize={4} title="Scan to open this workspace" />
+          </figure>
+        )}
       </div>
     </main>
   )

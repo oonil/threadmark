@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS channels (
   id TEXT PRIMARY KEY NOT NULL,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id),
   name TEXT NOT NULL,
+  description TEXT,
   created_at TEXT NOT NULL,
   UNIQUE (workspace_id, name)
 );
@@ -24,6 +25,23 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 
 CREATE INDEX IF NOT EXISTS messages_by_thread ON messages (channel_id, parent_id, created_at);
+
+CREATE TABLE IF NOT EXISTS agent_runs (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+  trigger_message_id TEXT NOT NULL UNIQUE REFERENCES messages(id),
+  reply_message_id TEXT NOT NULL UNIQUE REFERENCES messages(id),
+  agent TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('queued', 'working', 'completed', 'failed')),
+  admitted INTEGER NOT NULL CHECK (admitted IN (0, 1)),
+  client_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS agent_runs_by_workspace ON agent_runs (workspace_id, created_at);
+CREATE INDEX IF NOT EXISTS agent_runs_by_client ON agent_runs (client_hash, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS agent_runs_one_working_per_workspace
+  ON agent_runs (workspace_id) WHERE status = 'working';
 
 CREATE TRIGGER IF NOT EXISTS protect_default_channel
 BEFORE DELETE ON channels WHEN OLD.name = 'unsorted'

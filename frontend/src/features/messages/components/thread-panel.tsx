@@ -28,7 +28,7 @@ export function ThreadPanel({ workspaceKey, root, closePath, channelName, agents
 
   return (
     <aside aria-label="Thread" className="thread-panel flex min-w-0 flex-1 flex-col bg-background md:max-w-[min(400px,48%)] md:border-l">
-      <header className="flex min-h-15 shrink-0 items-center justify-between border-b px-4">
+      <header className="flex min-h-15 shrink-0 items-center justify-between px-4">
         <div>
           <h2 className="text-lg font-semibold">Thread</h2>
           <p className="text-xs text-muted-foreground">#{channelName}</p>

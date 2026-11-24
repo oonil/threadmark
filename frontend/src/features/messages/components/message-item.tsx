@@ -1,8 +1,9 @@
-import { Copy, MessageSquare, UserRound } from 'lucide-react'
+import { Copy, Ellipsis, MessageSquare, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { AgentMessage } from '@/features/agents'
 import { cn } from '@/lib/utils'
 import type { AgentInfo, Message } from '@/types/contract'
@@ -21,7 +22,8 @@ export function MessageItem({ message, threadLink, group = false, agents = [] }:
 
   if (message.author.startsWith('agent:')) {
     const name = message.author.slice(6)
-    return <AgentMessage name={name} time={time} state={message.status} body={message.body} />
+    return <AgentMessage name={name} time={time} state={message.status} body={message.body}
+      runStatus={message.runStatus} runMode={message.runMode} />
   }
 
   async function copyText() {
@@ -36,10 +38,10 @@ export function MessageItem({ message, threadLink, group = false, agents = [] }:
   const countLabel = `${message.replyCount} ${message.replyCount === 1 ? 'reply' : 'replies'}`
 
   return (
-    <article className={cn('group/message relative flex gap-3 rounded-md px-2 hover:bg-muted focus-within:bg-muted', group ? 'py-0.5' : 'py-2')}>
-      <div className="w-9 shrink-0">
+    <article className={cn('group/message relative flex gap-2 rounded-md px-1 hover:bg-muted focus-within:bg-muted md:gap-3 md:px-2', group ? 'py-0.5' : 'py-1 md:py-2')}>
+      <div className="w-7 shrink-0 md:w-9">
         {group ? <time dateTime={message.createdAt} title={fullDateFormat.format(date)} className="block pt-1 text-center text-[0.6rem] text-muted-foreground opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100">{time}</time> : (
-          <Avatar aria-hidden className="size-9 rounded-md after:rounded-md">
+          <Avatar aria-hidden className="size-7 rounded-md after:rounded-md md:size-9">
             <AvatarFallback className="rounded-md bg-secondary font-medium text-secondary-foreground">Y</AvatarFallback>
           </Avatar>
         )}
@@ -57,15 +59,30 @@ export function MessageItem({ message, threadLink, group = false, agents = [] }:
           <span className="grid size-5 place-items-center rounded-full bg-accent text-accent-foreground"><UserRound aria-hidden className="size-3" /></span>
           {countLabel}
         </Link>}
-        <div className="mt-1 flex items-center gap-1 text-muted-foreground md:absolute md:-top-2 md:right-2 md:mt-0 md:rounded-md md:border md:bg-background md:opacity-0 md:group-hover/message:opacity-100 md:group-focus-within/message:opacity-100">
+        <div className="absolute -top-2 right-2 hidden items-center gap-1 rounded-md border bg-background text-muted-foreground opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 md:flex">
           {threadLink && <Link to={threadLink} aria-label="Reply in thread" title="Reply in thread"
-            className="grid size-11 place-items-center rounded-md hover:bg-accent hover:text-accent-foreground md:size-8">
+            className="grid size-8 place-items-center rounded-md hover:bg-accent hover:text-accent-foreground">
             <MessageSquare aria-hidden className="size-4" />
           </Link>}
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Copy text" title="Copy text"
-            className="size-11 md:size-8" onClick={() => void copyText()}><Copy aria-hidden className="size-4" /></Button>
+            className="size-8" onClick={() => void copyText()}><Copy aria-hidden className="size-4" /></Button>
         </div>
         <span role="status" className="sr-only">{copyStatus}</span>
+      </div>
+      <div className="-my-1 -mr-1 shrink-0 md:hidden">
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Message actions" className="size-11 text-muted-foreground" />}>
+            <Ellipsis aria-hidden className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-40">
+            {threadLink && <DropdownMenuItem className="min-h-11" render={<Link to={threadLink} />}>
+              <MessageSquare aria-hidden />Reply in thread
+            </DropdownMenuItem>}
+            <DropdownMenuItem className="min-h-11" onClick={() => void copyText()}>
+              <Copy aria-hidden />Copy text
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </article>
   )

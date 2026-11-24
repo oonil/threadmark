@@ -1,4 +1,4 @@
-# Go Fly API
+# Threadmark API
 
 From `backend/`, run `npm ci` and `npm run dev` on Node 24. The API listens on port 8787 and creates a local SQLite database at `./data/app.db`.
 
@@ -25,6 +25,14 @@ curl -fsS --get --data-urlencode "parentId=$root_id" "$messages"
 ```
 
 The workspace response lists the notes channel. The channel listing shows the saved link with a reply count of one. The thread listing shows the reply.
+
+## Mock Reader on Fly Sprites
+
+Create a Sprites API token for your Fly organization and put it in the ignored `backend/.env` file as `SPRITES_API_TOKEN`, or export it in the shell that starts the backend. On Fly Machines, set it as an app secret. See the [Fly Sprites Quickstart](https://docs.sprites.dev/quickstart/). Without a token, Reader is listed as unavailable and thread mentions show a setup error.
+
+Restart the backend, post a note, and reply to the note in its thread with `@reader summarize this`. The thread and workspace Notifications show its run status. Post a second mention to verify that the same private `threadmark-` Sprite is reused. The worker installs under `~/.threadmark/` and uses a content-versioned filename. It returns mock text without a model connector or page retrieval.
+
+SQLite stores the queue, each workspace's Sprite reservation, and run history. Use a single backend process for this milestone. On startup, queued runs resume and runs interrupted during execution are marked failed. The ten-Sprite cap applies to allocations in the database, so keep that database when reusing the same Fly organization.
 
 ## Backend structure
 

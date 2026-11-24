@@ -18,7 +18,7 @@ export function ThreadContent({ workspaceKey, root, agents, mention }: {
 
   return (
     <>
-      <div className="max-h-56 shrink-0 overflow-auto border-b px-3 py-2">
+      <div className="max-h-56 shrink-0 overflow-auto px-3 py-1 md:py-2">
         <MessageItem message={root} agents={agents} />
       </div>
       {replies.isPending && <LoadingState className="p-4">Loading replies…</LoadingState>}
@@ -26,7 +26,7 @@ export function ThreadContent({ workspaceKey, root, agents, mention }: {
         Couldn’t load replies.
       </ErrorState>}
       {replies.data && <>
-        {count > 0 && <h3 className="border-b px-5 py-2 text-xs font-medium text-muted-foreground">
+        {count > 0 && <h3 className="px-4 pt-2 text-xs font-medium text-muted-foreground md:px-5 md:pt-3 md:pb-1">
           {count} {count === 1 ? 'reply' : 'replies'}
         </h3>}
         <MessageList messages={replies.data.messages} agents={agents} empty="No replies yet." />

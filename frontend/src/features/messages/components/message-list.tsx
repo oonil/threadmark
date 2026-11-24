@@ -19,7 +19,7 @@ export function MessageList({ messages, empty, hint, agents, getThreadLink }: {
   }, [lastMessage])
 
   return (
-    <div ref={viewport} className="min-h-0 flex-1 overflow-auto px-3 py-3 sm:px-5">
+    <div ref={viewport} className="min-h-0 flex-1 overflow-auto px-3 py-2 md:px-5 md:py-3">
       {messages.length === 0 ? (
         <div className="grid h-full min-h-40 place-content-center gap-2 px-3 text-center">
           <MessageSquareText aria-hidden className="mx-auto size-6 text-muted-foreground" />
@@ -37,10 +37,8 @@ export function MessageList({ messages, empty, hint, agents, getThreadLink }: {
               date.getTime() - previousDate.getTime() <= 5 * 60 * 1000
             return (
               <li key={message.id}>
-                {newDay && <div className="my-3 flex items-center gap-3 text-xs font-medium text-muted-foreground">
-                  <span className="h-px flex-1 bg-border" />
+                {newDay && <div className="mt-2 mb-1 px-1 text-xs font-medium text-muted-foreground md:mt-4 md:mb-2 md:px-2">
                   {dayLabel(date)}
-                  <span className="h-px flex-1 bg-border" />
                 </div>}
                 <MessageItem message={message} group={group} agents={agents} threadLink={getThreadLink?.(message)} />
               </li>

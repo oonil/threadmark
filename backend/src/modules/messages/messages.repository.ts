@@ -1,26 +1,43 @@
 import type Database from 'better-sqlite3'
-import type { Message } from '../../shared/types.js'
+import type { Message, RunStatus } from '../../shared/types.js'
+
+type MessageRow = Message & { runStatus: RunStatus | null }
 
 export function createMessagesRepository(database: Database.Database) {
-  const findRoot = database.prepare<[string, string]>(
-    'SELECT id FROM messages WHERE channel_id = ? AND id = ? AND parent_id IS NULL',
+  const findRoot = database.prepare<[string, string], { body: string }>(
+    'SELECT body FROM messages WHERE channel_id = ? AND id = ? AND parent_id IS NULL',
   )
-  const list = database.prepare<[string, string | null], Message>(`
+  const list = database.prepare<[string, string | null], MessageRow>(`
     SELECT m.id, m.channel_id AS channelId, m.parent_id AS parentId,
-      m.author, m.body, m.status, m.created_at AS createdAt,
+      m.author, m.body, m.status, m.created_at AS createdAt, ar.status AS runStatus,
       (SELECT COUNT(*) FROM messages AS r WHERE r.channel_id = m.channel_id AND r.parent_id = m.id)
         AS replyCount
-    FROM messages AS m WHERE m.channel_id = ? AND m.parent_id IS ?
+    FROM messages AS m LEFT JOIN agent_runs AS ar ON ar.reply_message_id = m.id
+    WHERE m.channel_id = ? AND m.parent_id IS ?
     ORDER BY m.created_at, m.rowid
   `)
   const insert = database.prepare(`
     INSERT INTO messages (id, channel_id, parent_id, author, body, status, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `)
+  const finish = database.prepare<[string, 'done' | 'error', string]>(
+    'UPDATE messages SET body = ?, status = ? WHERE id = ? AND status = \'pending\'',
+  )
+  const recent = database.prepare<[string, string, string], { body: string }>(`
+    SELECT body FROM messages
+    WHERE channel_id = ? AND parent_id = ? AND author = 'you'
+      AND rowid < (SELECT rowid FROM messages WHERE id = ?)
+    ORDER BY rowid DESC LIMIT 8
+  `)
 
   return {
     findRoot: (channelId: string, parentId: string) => findRoot.get(channelId, parentId),
-    list: (channelId: string, parentId: string | null) => list.all(channelId, parentId),
+    list: (channelId: string, parentId: string | null): Message[] =>
+      list.all(channelId, parentId).map(({ runStatus, ...message }) =>
+        runStatus ? { ...message, runStatus, runMode: 'mock' } : message),
+    recent: (channelId: string, threadId: string, triggerId: string) =>
+      recent.all(channelId, threadId, triggerId).reverse().map(({ body }) => body.slice(0, 1000)),
+    finish: (id: string, status: 'done' | 'error', body: string) => finish.run(body, status, id),
     insert(message: Message) {
       const { id, channelId, parentId, author, body, status, createdAt } = message
       insert.run(id, channelId, parentId, author, body, status, createdAt)

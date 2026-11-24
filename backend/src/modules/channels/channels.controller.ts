@@ -1,16 +1,22 @@
 import type { Context } from 'hono'
 import type { z } from 'zod'
 import type { WorkspaceEnv } from '../../middleware/workspace.js'
-import type { channelBody } from './channels.schemas.js'
+import type { channelBody, channelChanges } from './channels.schemas.js'
 import type { ChannelsService } from './channels.service.js'
 
 type CreateChannelInput = { out: { json: z.output<typeof channelBody> } }
+type UpdateChannelInput = { out: { json: z.output<typeof channelChanges> } }
 
 export function createChannelsController(channels: ChannelsService) {
   return {
     create(context: Context<WorkspaceEnv, '/channels', CreateChannelInput>) {
-      const { name } = context.req.valid('json')
-      return context.json(channels.create(context.get('workspaceId'), name), 201)
+      const { name, description } = context.req.valid('json')
+      return context.json(channels.create(context.get('workspaceId'), name, description), 201)
+    },
+    update(context: Context<WorkspaceEnv, '/channels/:channelId', UpdateChannelInput>) {
+      return context.json(channels.update(
+        context.get('workspaceId'), context.req.param('channelId'), context.req.valid('json'),
+      ))
     },
   }
 }

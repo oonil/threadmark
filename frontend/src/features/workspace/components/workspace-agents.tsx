@@ -22,6 +22,7 @@ export function WorkspaceAgents({ agents, onSelect }: {
                 className="flex min-h-8 w-full items-center gap-2 rounded-md px-3 text-left text-sm hover:bg-sidebar-accent hover:text-white max-md:min-h-11">
                 <span className="grid size-5 shrink-0 place-items-center rounded bg-white/10"><Bot aria-hidden className="size-3" /></span>
                 {agent.name}
+                {agent.available === false && <span className="ml-auto text-xs opacity-80">Unavailable</span>}
               </button>
             </li>)}
           </ul>

@@ -16,6 +16,6 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json()
 }
 
-export function json(body: object): RequestInit {
-  return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+export function json(body: object, method: 'POST' | 'PATCH' = 'POST'): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }

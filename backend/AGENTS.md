@@ -24,7 +24,8 @@ src/
     workspaces/      routes, controller, service, repository, and schemas
     channels/        routes, controller, service, repository, and schemas
     messages/        routes, controller, service, repository, and schemas
-    agents/          inactive registry until M4
+    agents/          registry, persistent run queue, and notifications
+  sprites/           Fly SDK transport and versioned mock Reader worker
 test/
   db/                SQLite setup tests
   helpers/           in-memory app factory
@@ -41,4 +42,4 @@ test/
 
 ## Credentials
 
-Keep workspace keys out of logs. Return the key only when creating a workspace. Keep API keys on the Fly App if Sprite integration is added.
+Keep workspace keys out of logs. Return the key only when creating a workspace. Keep the Sprites API token in the backend. The mock Reader has no connector credentials.

@@ -4,7 +4,23 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      name: 'workspace-share-network-origin',
+      apply: 'serve',
+      transformIndexHtml(_html, { server }) {
+        const networkUrl = server?.resolvedUrls?.network[0]
+        if (!networkUrl) return []
+
+        return [{
+          tag: 'meta',
+          attrs: { name: 'threadmark-network-origin', content: new URL(networkUrl).origin },
+        }]
+      },
+    },
+  ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
@@ -21,6 +37,7 @@ export default defineConfig({
     },
   },
   server: {
+    host: '0.0.0.0',
     port: 5173,
     strictPort: true,
     proxy: { '/api': 'http://localhost:8787' },

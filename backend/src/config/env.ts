@@ -3,9 +3,8 @@ import { z } from 'zod'
 const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   DATABASE_PATH: z.string().trim().min(1).default('./data/app.db'),
-  SPRITES_API_TOKEN: z.string().optional(),
-  OLLAMA_CONNECTION_ID: z.string().optional(),
-  OLLAMA_MODEL: z.string().optional(),
+  SPRITES_API_TOKEN: z.string().trim().optional(),
+  FLY_APP_NAME: z.string().optional(),
 })
 
 export function loadEnv(input: NodeJS.ProcessEnv) {

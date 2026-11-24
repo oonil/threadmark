@@ -21,11 +21,13 @@ type Message = {
   body: string;
   status: "done" | "pending" | "error";  // "pending"/"error" only for agent messages
   createdAt: string;
+  runStatus?: "queued" | "working" | "completed" | "failed";
+  runMode?: "mock";
   replyCount: number;           // number of thread replies (0 for replies themselves)
 };
 
-type Channel = { id: string; name: string; createdAt: string };
-type AgentInfo = { name: string; description: string };   // e.g. { name: "reader", ... }
+type Channel = { id: string; name: string; description: string | null; createdAt: string };
+type AgentInfo = { name: string; description: string; available?: boolean };
 ```
 
 ## Endpoints
@@ -34,16 +36,21 @@ type AgentInfo = { name: string; description: string };   // e.g. { name: "reade
 `200 { "ok": true }`
 
 ### POST /api/workspaces
-Creates a workspace with a built-in, non-deletable `unsorted` channel. Body: none.
+Creates a workspace with a built-in `unsorted` channel with a fixed name and description. This channel cannot be deleted. Body: none.
 `201 { "key": "<24+ chars>" }`
 
 ### GET /api/w/:key
 `200 { "channels": Channel[], "agents": AgentInfo[] }`
-The `unsorted` channel appears first. Other channels are ordered by createdAt ascending. 404 for an unknown key. Through M3, `agents` is an empty list.
+The `unsorted` channel appears first. Other channels are ordered by createdAt ascending. 404 for an unknown key. The Reader entry has `available: false` when the Sprites runner is unavailable.
 
 ### POST /api/w/:key/channels
-Body: `{ "name": string }` (1 to 40 chars, trimmed, lowercase letters/digits/dashes only, unique within the workspace).
-`201 Channel`. Invalid or duplicate name: 400 `BAD_REQUEST`.
+Body: `{ "name": string, "description"?: string }`. Name is 1 to 40 chars, trimmed, lowercase letters/digits/dashes only, and unique within the workspace. Description is trimmed and limited to 200 chars. Omitted or blank descriptions are returned as `null`.
+`201 Channel`. Invalid input or duplicate name returns 400 `BAD_REQUEST`.
+
+### PATCH /api/w/:key/channels/:channelId
+Body: `{ "name"?: string, "description"?: string }` with at least one field. The same validation rules as channel creation apply. Omitted fields keep their values. An empty or whitespace-only description clears it.
+
+`200 Channel`. Invalid input, a duplicate name, or an attempt to edit `unsorted` returns 400 `BAD_REQUEST`. A missing channel or one outside the workspace returns 404 `NOT_FOUND`.
 
 ### GET /api/w/:key/channels/:channelId/messages
 Query: `parentId` (optional). Both message endpoints return 404 `NOT_FOUND` if the channel is absent or outside the workspace. On either endpoint a supplied `parentId` must identify a top-level message in the same channel. An invalid parent returns 400 `BAD_REQUEST`.
@@ -54,22 +61,31 @@ Query: `parentId` (optional). Both message endpoints return 404 `NOT_FOUND` if t
 ### POST /api/w/:key/channels/:channelId/messages
 Body: `{ "body": string, "parentId"?: string }` (body 1 to 8000 chars).
 `201 { "message": Message, "agentReply": Message | null }`
-- Through M3, mentions are saved as text and `agentReply` is always `null`.
+- Without Sprites configuration, an explicit `@reader` in a thread reply saves the user message and returns an agent reply with a setup error and a failed run. No Sprite is allocated.
 
-### Deferred agent behavior (M4)
+### Agent runs (M4)
 
-- An explicit `@<agentName>` mention for a known agent in a thread reply triggers an agent reply with `status: "pending"`. The runner receives the triggering reply and thread context through a provider adapter.
-- The agent reply uses the same `parentId` as the triggering reply.
-- The agent runs in the background. When it finishes, the same message row is updated: `body` becomes the reply text and `status` becomes `"done"`, or `"error"` with a short human-readable error as the body.
-- Clients learn about completion by polling the messages endpoint (every 2 seconds while any visible message is `pending`). No websockets.
-- Rate limit exceeded on agent runs: the user message is still saved, `agentReply` is a message with `status: "error"` and body explaining the limit. Do not return 429 for this case.
-- Unknown `@names` are ignored (plain text).
+- When Sprites are configured, an explicit, case-insensitive `@reader` in a thread reply triggers a mock Reader run inside a real private Fly Sprite. Unknown mentions and top-level messages are saved as text.
+- The user message, agent reply, and queued run are saved atomically. `agentReply` uses the same thread root as the user reply. A rate limit or Sprite cap preserves the user message and creates a failed run and an error reply.
+- `runStatus` is `queued` or `working` while the agent message is pending, `completed` when it is done, or `failed` on error. Agent replies from M4 carry `runMode: "mock"`. Clients poll every 2 seconds while a displayed run is active.
+- Workspace `agents` always includes the built-in Reader for mention rendering. Custom agents, fetching pages and the OpenRouter connector are deferred.
 
-## Deferred agent registry (M4)
+### GET /api/w/:key/notifications
+
+`200 { "runs": AgentRun[] }`. Active runs appear first. Each group is newest first, with up to 50 completed or failed runs.
+
 ```ts
-{ name: "reader", description: "Summarize a note or a saved link", instructions: "..." }
+type AgentRun = {
+  id: string;
+  agent: string;
+  mode: "mock";
+  status: "queued" | "working" | "completed" | "failed";
+  channelId: string;
+  channelName: string;
+  threadId: string;
+  createdAt: string;
+};
 ```
-Adding an agent = adding one entry. The frontend gets the list from `GET /api/w/:key` and uses it for the `@` picker.
 
 ## Frontend routes (client side)
 | URL | Page |
@@ -79,6 +95,7 @@ Adding an agent = adding one entry. The frontend gets the list from `GET /api/w/
 | `/w/:key` | Redirects to the built-in `unsorted` channel |
 | `/w/:key/c/:channelId` | Channel: message list, composer, thread panel |
 | `/w/:key/c/:channelId/t/:messageId` | Same, with a thread open |
+| `/w/:key/notifications` | Agent run history with links to threads |
 | `/w/:key/share` | Share link, copy button, QR code |
 | anything else or bad key | Not found page with a link to `/` |
 

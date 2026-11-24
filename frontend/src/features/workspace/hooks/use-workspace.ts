@@ -51,8 +51,14 @@ export function useCacheChannel(key: string) {
 
   return (channel: Channel) => {
     const queryKey = workspaceKeys.detail(key)
-    queryClient.setQueryData<Workspace>(queryKey, (data) =>
-      data && { ...data, channels: [...data.channels, channel] })
+    queryClient.setQueryData<Workspace>(queryKey, (data) => {
+      if (!data) return data
+      const exists = data.channels.some(({ id }) => id === channel.id)
+      const channels = exists
+        ? data.channels.map((current) => current.id === channel.id ? channel : current)
+        : [...data.channels, channel]
+      return { ...data, channels }
+    })
     void queryClient.invalidateQueries({ queryKey })
   }
 }

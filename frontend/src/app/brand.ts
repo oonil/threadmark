@@ -1,1 +1,1 @@
-export const brand = 'Go Fly'
+export const brand = 'Threadmark'

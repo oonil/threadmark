@@ -2,7 +2,7 @@ import { MentionChip } from '@/features/agents'
 import type { AgentInfo } from '@/types/contract'
 import { LinkUnfurl } from './link-unfurl'
 
-const tokenPattern = /(https?:\/\/[^\s<>"']+|(?<![\w@])@[\w-]+)/gi
+const tokenPattern = /(https?:\/\/[^\s<>"']+|(?<![\p{L}\p{N}_@.-])@[\p{L}\p{N}_-]+)/giu
 
 function parseLink(part: string) {
   const address = part.replace(/[.,!?;:]+$/, '')
@@ -16,6 +16,7 @@ function parseLink(part: string) {
 export function MessageBody({ body, agents }: { body: string; agents: AgentInfo[] }) {
   const tokens = body.split(tokenPattern)
   const firstLink = tokens.filter((part, index) => index % 2 !== 0 && !part.startsWith('@')).map(parseLink).find(Boolean)
+  const standaloneLink = Boolean(firstLink && tokens.length === 3 && !tokens[0].trim() && !tokens[2].trim())
   const text = tokens.map((part, index) => {
     if (index % 2 === 0) return part
     if (part.startsWith('@')) {
@@ -35,7 +36,7 @@ export function MessageBody({ body, agents }: { body: string; agents: AgentInfo[
 
   return (
     <>
-      <p className="wrap-anywhere whitespace-pre-wrap">{text}</p>
+      <p className={`wrap-anywhere whitespace-pre-wrap max-md:text-sm ${standaloneLink ? 'hidden md:block' : ''}`}>{text}</p>
       {firstLink && <LinkUnfurl url={firstLink} />}
     </>
   )

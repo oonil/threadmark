@@ -6,7 +6,7 @@ Use the same **patterns** as Slack (sidebar with channels, message rows with hov
  
 **Undo the v2 "sticker" styling first** (if it was applied): remove hard offset shadows, 2px borders on everything, uppercase button and label text, the Pop yellow accent, the mascot, and the Archivo and JetBrains Mono font packages. Keep Geist (already installed). Remove any unused CSS utilities and dependencies afterwards.
  
-Wordmark: keep "Go Fly" in a single constant (`src/app/brand.ts`).
+Wordmark: keep "Threadmark" in a single constant (`src/app/brand.ts`).
  
 What makes it ours: agents feel like apps in the workspace. They appear in the sidebar, are mentioned with a proper autocomplete, and their replies carry a small "ran on a Sprite" footer.
  
@@ -47,7 +47,7 @@ Contrast must meet WCAG AA for text on its background.
  
 ```
 +----------------+------------------------------------------+-----------------+
-| Go Fly       v |  # unsorted                       [share]|  Thread       x |
+| Threadmark       v |  # unsorted                       [share]|  Thread       x |
 |                |------------------------------------------|  #unsorted      |
 | v Channels   + |                                          |-----------------|
 |  # unsorted    |  ------------- Today -------------       |  [Y] You  6:27  |

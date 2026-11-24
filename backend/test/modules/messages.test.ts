@@ -17,7 +17,7 @@ test('workspace API scopes channels and stores flat thread replies', async () =>
   const rootId = first.message.id
   const reply = await create(messages, { body: '@reader follow-up', parentId: rootId })
   expect(reply).toMatchObject({
-    agentReply: null,
+    agentReply: { body: expect.stringContaining('SPRITES_API_TOKEN'), status: 'error', runStatus: 'failed' },
     message: { parentId: rootId, body: '@reader follow-up', replyCount: 0 },
   })
   expect((await post(messages, { body: 'Nested', parentId: reply.message.id })).status).toBe(400)
@@ -28,8 +28,10 @@ test('workspace API scopes channels and stores flat thread replies', async () =>
 
   const list = await app.request(messages)
   expect(await list.json()).toEqual({
-    messages: [{ ...first.message, replyCount: 1 }, second.message],
+    messages: [{ ...first.message, replyCount: 2 }, second.message],
   })
   const thread = await app.request(`${messages}?parentId=${rootId}`)
-  expect(await thread.json()).toEqual({ messages: [reply.message] })
+  expect(await thread.json()).toEqual({ messages: [reply.message, reply.agentReply] })
+  const notifications = await app.request(`${workspace}/notifications`)
+  expect(await notifications.json()).toMatchObject({ runs: [{ agent: 'reader', status: 'failed', threadId: rootId }] })
 })

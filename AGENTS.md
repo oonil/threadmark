@@ -1,6 +1,6 @@
-# Project rules (Personal AI Workspace, Hacksgiving MVP)
+# Project rules (Threadmark, Hacksgiving MVP)
 
-A Slack-like single-user workspace. Save links and notes in channels, `@mention` an agent (for example `@reader`) and its reply is saved in the thread. Agents run on a Fly Sprite and use the Ollama connector.
+A Slack-like single-user workspace. Save links and notes in channels, `@mention` an agent (for example `@reader`) and its reply is saved in the thread. Agents run on Fly Sprites. M4 uses a mock worker, with the OpenRouter connector planned later.
 
 Read first: `plan/SPEC.md`, `plan/API-CONTRACT.md`, `plan/MILESTONES.md`.
 
@@ -21,7 +21,7 @@ Read `backend/AGENTS.md` or `frontend/AGENTS.md` before working in that folder.
 - Frontend feature APIs use the shared HTTP client. Hooks own TanStack Query keys and cache behavior. Components and pages use hooks, and cross-feature imports go through each feature's `index.ts`. Keep generated shadcn primitives in `components/ui/` and shared layout components in `components/layout/`.
 
 ## Hard rules
-1. **Fly.io only.** App on Fly Machines, SQLite on a Fly Volume, agents on Fly Sprites, LLM through the Fly Ollama connector. No other hosting, databases, queues, auth providers or SaaS. Keep dependencies minimal.
+1. **Fly.io only.** App on Fly Machines, SQLite on a Fly Volume, agents on Fly Sprites, LLM through the Fly OpenRouter connector when the provider adapter ships. No other hosting, databases, queues, auth providers or SaaS. Keep dependencies minimal.
 2. **No secrets in the Sprite or in git.** Never commit `.env`. Never log workspace keys.
 3. **Folder ownership.** A backend subagent edits only `backend/`. A frontend subagent edits only `frontend/`. Only the orchestrator edits `plan/` and root files.
 4. **The contract is law.** `plan/API-CONTRACT.md` defines every endpoint and type. If it is wrong or incomplete, stop and report. Do not improvise API changes.
@@ -30,4 +30,4 @@ Read `backend/AGENTS.md` or `frontend/AGENTS.md` before working in that folder.
 7. **Keep it simple.** No login, no websockets (polling), no ORM, no state libraries beyond TanStack Query. Prefer boring code.
 
 ## Git
-Commit at the end of each milestone with a clear message. Use feature-focused commits, not one giant commit.
+Ask the user before committing a milestone. Use feature-focused commits once approved.

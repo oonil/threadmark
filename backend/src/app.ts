@@ -1,7 +1,10 @@
 import type Database from 'better-sqlite3'
 import { Hono } from 'hono'
 import { resolveWorkspace, type WorkspaceEnv } from './middleware/workspace.js'
-import { listAgents } from './modules/agents/agents.registry.js'
+import { createAgentRunsRepository } from './modules/agents/agent-runs.repository.js'
+import { createAgentRunsRoutes } from './modules/agents/agent-runs.routes.js'
+import { createAgentRunsService } from './modules/agents/agent-runs.service.js'
+import type { AgentRunner } from './modules/agents/agents.runner.js'
 import { createChannelsController } from './modules/channels/channels.controller.js'
 import { createChannelsRepository } from './modules/channels/channels.repository.js'
 import { createChannelsRoutes } from './modules/channels/channels.routes.js'
@@ -17,17 +20,23 @@ import { createWorkspacesRoutes, getWorkspaceRoutes } from './modules/workspaces
 import { createWorkspacesService } from './modules/workspaces/workspaces.service.js'
 import { handleError, notFound } from './shared/error-handler.js'
 
-export function createApp(database: Database.Database) {
+export function createApp(database: Database.Database, options: {
+  agentRunner?: AgentRunner
+  signal?: AbortSignal
+  trustFlyProxy?: boolean
+} = {}) {
   const channels = createChannelsService(createChannelsRepository(database))
   const workspaces = createWorkspacesService(createWorkspacesRepository(database), channels)
   const messages = createMessagesService(createMessagesRepository(database))
-  const workspaceController = createWorkspacesController(workspaces, channels, listAgents)
+  const runs = createAgentRunsService(createAgentRunsRepository(database), messages, workspaces, options.agentRunner, options.signal)
+  const workspaceController = createWorkspacesController(workspaces, channels, runs.listAgents)
 
   const workspace = new Hono<WorkspaceEnv>()
     .use('*', resolveWorkspace(workspaces))
     .route('/', getWorkspaceRoutes(workspaceController))
     .route('/', createChannelsRoutes(createChannelsController(channels)))
-    .route('/', createMessagesRoutes(createMessagesController(messages), channels))
+    .route('/', createMessagesRoutes(createMessagesController(messages, runs, options.trustFlyProxy ?? false), channels))
+    .route('/', createAgentRunsRoutes(runs))
 
   return new Hono()
     .onError(handleError)

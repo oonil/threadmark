@@ -1,12 +1,15 @@
 import type { AgentInfo } from '../../shared/types.js'
 
-const registry = [{
+const reader = {
   name: 'reader',
-  description: 'Summarize a note or a saved link',
-  instructions: 'Summarize the supplied thread context and links.',
-  enabled: false,
-}]
+  description: 'Generate a mock summary from a thread inside a Fly Sprite',
+}
 
-export function listAgents(): AgentInfo[] {
-  return registry.filter((agent) => agent.enabled).map(({ name, description }) => ({ name, description }))
+export function listAgents(ready: boolean): AgentInfo[] {
+  return [{ ...reader, available: ready }]
+}
+
+export function mentionedAgent(body: string) {
+  const text = body.replace(/https?:\/\/[^\s<>"']+/gi, ' ')
+  return /(?<![\p{L}\p{N}_@.-])@reader(?![\p{L}\p{N}_-])/iu.test(text) ? reader.name : undefined
 }

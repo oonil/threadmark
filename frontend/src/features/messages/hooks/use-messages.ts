@@ -11,5 +11,6 @@ export function useMessages(key: string, channelId: string, parentId?: string) {
   return useQuery({
     queryKey: messagesKeys.list(key, channelId, parentId),
     queryFn: () => getMessages(key, channelId, parentId),
+    refetchInterval: (query) => query.state.data?.messages.some(({ status }) => status === 'pending') ? 2000 : false,
   })
 }

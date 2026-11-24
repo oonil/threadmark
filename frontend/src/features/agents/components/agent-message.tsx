@@ -3,10 +3,14 @@ import Markdown from 'react-markdown'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { AgentRunMode, AgentRunStatus } from '@/types/contract'
+import { RunStatus } from './run-status'
 
 export type AgentMessageProps = {
   name: string
   time?: string
+  runStatus?: AgentRunStatus
+  runMode?: AgentRunMode
 } & (
   | { state: 'pending' }
   | { state: 'error'; body: string }
@@ -14,12 +18,6 @@ export type AgentMessageProps = {
 )
 
 export function AgentMessage(props: AgentMessageProps) {
-  if (props.state === 'error') {
-    return <p className="flex items-start gap-2 py-2 text-sm text-destructive" role="alert">
-      <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" />{props.body}
-    </p>
-  }
-
   return (
     <article className="flex min-w-0 gap-3 rounded-md px-2 py-2">
       <Avatar aria-hidden className="size-9 rounded-md after:rounded-md">
@@ -29,15 +27,23 @@ export function AgentMessage(props: AgentMessageProps) {
         <div className="mb-1 flex flex-wrap items-center gap-2">
           <span className="font-semibold">{props.name}</span>
           <Badge className="bg-accent text-accent-foreground">Agent</Badge>
+          {props.runMode === 'mock' && <Badge variant="outline">Mock</Badge>}
           {props.time && <span className="text-xs text-muted-foreground">{props.time}</span>}
+          {props.runStatus && props.state !== 'pending' && <RunStatus status={props.runStatus} />}
         </div>
         {props.state === 'pending' ? (
           <div className="space-y-2" role="status" aria-live="polite">
-            <p className="text-sm text-pending">{props.name} is reading…</p>
+            {props.runStatus
+              ? <RunStatus status={props.runStatus} />
+              : <p className="text-sm text-pending">{props.name} is reading…</p>}
             <Skeleton className="h-2 w-4/5 bg-accent motion-reduce:animate-none" />
             <Skeleton className="h-2 w-3/5 bg-accent motion-reduce:animate-none" />
             <Skeleton className="h-2 w-2/5 bg-accent motion-reduce:animate-none" />
           </div>
+        ) : props.state === 'error' ? (
+          <p className="flex items-start gap-2 text-sm text-destructive" role="alert">
+            <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" />{props.body}
+          </p>
         ) : (
           <>
             <div className="space-y-2 wrap-anywhere [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_ol]:list-decimal [&_ol]:ps-5 [&_ul]:list-disc [&_ul]:ps-5">

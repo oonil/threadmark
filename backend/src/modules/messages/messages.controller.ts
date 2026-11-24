@@ -1,13 +1,23 @@
 import type { Context } from 'hono'
 import type { z } from 'zod'
+import { getConnInfo } from '@hono/node-server/conninfo'
 import type { WorkspaceEnv } from '../../middleware/workspace.js'
 import type { messageBody } from './messages.schemas.js'
 import type { MessagesService } from './messages.service.js'
+import type { AgentRunsService } from '../agents/agent-runs.service.js'
 
 type MessagesContext = Context<WorkspaceEnv, '/channels/:channelId/messages'>
 type CreateMessageInput = { out: { json: z.output<typeof messageBody> } }
 
-export function createMessagesController(messages: MessagesService) {
+function socketAddress(context: MessagesContext) {
+  try {
+    return getConnInfo(context).remote.address
+  } catch {
+    return undefined
+  }
+}
+
+export function createMessagesController(messages: MessagesService, runs: AgentRunsService, trustFlyProxy: boolean) {
   return {
     list(context: MessagesContext) {
       const parentId = context.req.query('parentId') ?? null
@@ -15,8 +25,11 @@ export function createMessagesController(messages: MessagesService) {
     },
     create(context: Context<WorkspaceEnv, '/channels/:channelId/messages', CreateMessageInput>) {
       const { body, parentId } = context.req.valid('json')
-      const message = messages.create(context.req.param('channelId'), parentId ?? null, body)
-      return context.json({ message, agentReply: null }, 201)
+      const flyAddress = trustFlyProxy ? context.req.header('Fly-Client-IP') : undefined
+      return context.json(runs.post(
+        context.get('workspaceId'), context.req.param('channelId'), parentId ?? null, body,
+        flyAddress || socketAddress(context) || 'local',
+      ), 201)
     },
   }
 }

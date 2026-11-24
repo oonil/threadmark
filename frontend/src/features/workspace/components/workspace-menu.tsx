@@ -1,4 +1,4 @@
-import { ChevronDown, Copy, ExternalLink, Plane } from 'lucide-react'
+import { ChevronDown, Copy, ExternalLink } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { brand } from '@/app/brand'
@@ -23,7 +23,7 @@ export function WorkspaceMenu({ workspaceKey, onSelect }: { workspaceKey: string
       <DropdownMenu>
         <DropdownMenuTrigger className="flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 text-lg font-semibold text-white hover:bg-sidebar-accent">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-white/12">
-            <Plane aria-hidden className="size-4 -rotate-12" />
+            <img src="/favicon.svg" alt="" className="size-6" />
           </span>
           <span className="truncate">{brand}</span>
           <ChevronDown aria-hidden className="size-4 shrink-0 opacity-80" />

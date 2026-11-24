@@ -1,4 +1,4 @@
-const storageName = 'go-fly-workspace'
+const storageName = 'threadmark-workspace'
 
 export function getSavedWorkspace() {
   try {

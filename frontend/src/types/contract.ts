@@ -6,9 +6,25 @@ export type Message = {
   body: string
   status: 'done' | 'pending' | 'error'
   createdAt: string
+  runStatus?: AgentRunStatus
+  runMode?: AgentRunMode
   replyCount: number
 }
 
-export type Channel = { id: string; name: string; createdAt: string }
-export type AgentInfo = { name: string; description: string }
+export type AgentRunStatus = 'queued' | 'working' | 'completed' | 'failed'
+export type AgentRunMode = 'mock'
+export type AgentRun = {
+  id: string
+  agent: string
+  mode: AgentRunMode
+  status: AgentRunStatus
+  channelId: string
+  channelName: string
+  threadId: string
+  createdAt: string
+}
+
+export type Channel = { id: string; name: string; description: string | null; createdAt: string }
+export type ChannelInput = { name: string; description?: string }
+export type AgentInfo = { name: string; description: string; available?: boolean }
 export type Workspace = { channels: Channel[]; agents: AgentInfo[] }

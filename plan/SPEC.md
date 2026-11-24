@@ -1,6 +1,8 @@
 > NOTE: `plan/API-CONTRACT.md` supersedes this spec where they differ.
+> M4 executes a mock worker on real Fly Sprites. Model calls, page retrieval, and the OpenRouter connector are deferred. The Ollama setup below describes the earlier design.
 
-# Personal AI Workspace: Core Spec (Hacksgiving MVP)
+
+# Threadmark: Core Spec (Hacksgiving MVP)
 
 A Slack-like workspace for one person. Save links and notes in channels, and `@mention` an agent to do something with them. Agent output is saved in the same thread.
 

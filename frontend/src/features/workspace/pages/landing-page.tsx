@@ -1,4 +1,3 @@
-import { Plane } from 'lucide-react'
 import { Link } from 'react-router'
 import { brand } from '@/app/brand'
 import { workspacePath } from '@/app/paths'
@@ -14,10 +13,10 @@ export function LandingPage() {
 
   return (
     <>
-      <header className="border-b">
+      <header>
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
           <Link to="/" className="flex items-center gap-2 font-semibold">
-            <span className="grid size-7 place-items-center rounded-md bg-sidebar text-white"><Plane aria-hidden className="size-4 -rotate-12" /></span>
+            <span className="grid size-7 place-items-center rounded-md bg-sidebar text-white"><img src="/favicon.svg" alt="" className="size-6" /></span>
             {brand}
           </Link>
           <Link to="/join" className="rounded-md px-3 py-2 text-sm font-medium hover:bg-muted max-md:grid max-md:min-h-11 max-md:place-items-center">Join</Link>

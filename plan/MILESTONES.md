@@ -66,26 +66,14 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 
 ---
 
-## M4: Agents end to end (about 3 to 4 hours)
-**BE and FE in parallel** after M3 is verified and committed.
+## M4: Mock Reader on Fly Sprites
 
-**BE**
-- In `backend/src/modules/agents/`, add instructions for `reader` and a case-insensitive parser for known mentions.
-- Add a provider-independent runner in the agents module with provider-specific calls behind an adapter. Wire the messages controller to the agents service for explicit mentions in thread replies. Pass the triggering reply and thread context, save a `pending` reply, return immediately, and update the reply to `done` or `error` when the run finishes.
-- Sprite is created lazily on the first agent run for the workspace, name stored in `workspaces.sprite_name`.
-- In-memory rate limits: per workspace (for example 10 runs per 10 minutes), per IP, and a global cap on number of Sprites. Over the limit gives an `error` reply, not a 429.
-- Concurrency: at most one running agent per workspace at a time (queue or reject with an `error` reply).
-- Tests with `runAgent` mocked.
+**BE and FE in parallel** using the updated contract.
 
-**FE**
-- The composer in `frontend/src/features/messages/` shows an agent picker from `GET /api/w/:key` when the user types `@`. Add the picker and agent badge under `frontend/src/features/agents/`.
-- Agent replies render with an agent badge. `pending` shows "thinking..." and the thread/message list polls every 2 seconds while anything is pending. `error` renders as an error state.
-- A thread panel opens automatically for the agent reply after posting a mention.
-
-**Done when**
-- [ ] Post a note with a link and reply in its thread with `@reader summarize this`: a pending reply appears in the thread, then turns into a real summary.
-- [ ] Rate limit and failure paths show a friendly error in the UI.
-- [ ] No API keys or tokens appear in any response, log or the Sprite.
+- Backend enables `@reader` with a Sprites token, persists runs and replies, and executes a versioned mock worker on a private Sprite per workspace. Reuse the same Sprite on subsequent runs. Resume queued work and mark interrupted working runs failed on restart.
+- Enforce submission limits of 10 runs per workspace and 20 per IP per 10 minutes, with at most 10 allocated workspace Sprites. Preserve user replies when limited.
+- Frontend shows queued, working, completed and failed runs in threads and the Notifications page. Label the results as mock. Poll while runs are active.
+- Verify two real Sprite runs, reuse, and status persistence. Connector setup, public-page retrieval and custom agents follow separately. The next provider adapter is the Fly OpenRouter connector.
 
 ---
 
@@ -106,8 +94,7 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 **ORCH** (root files), BE helps with static serving.
 - Hono serves `frontend/dist` with SPA fallback for non-`/api` routes.
 - Root multi-stage `Dockerfile` (build frontend, build backend, run on Node 24), `fly.toml`, a Fly Volume mounted for the SQLite file (`DATABASE_PATH=/data/app.db`), one machine.
-- Secrets via `fly secrets set`: `SPRITES_API_TOKEN`, `OLLAMA_CONNECTION_ID`, `OLLAMA_MODEL`.
-- Make sure the Ollama connector grants access to the Sprites the app creates (label or name prefix, for example `ws-`).
+- Configure `SPRITES_API_TOKEN` via Fly secrets. Add OpenRouter connector configuration only when that adapter ships.
 
 **Done when**
 - [ ] The public Fly URL works end to end, including `@reader`, on desktop and phone.

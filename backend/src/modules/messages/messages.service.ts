@@ -26,5 +26,23 @@ export function createMessagesService(repository: ReturnType<typeof createMessag
       repository.insert(message)
       return message
     },
+    createAgentReply(source: Message, agent: string, error?: string): Message {
+      const message: Message = {
+        id: createId(), channelId: source.channelId, parentId: source.parentId,
+        author: `agent:${agent}`, body: error ?? '', status: error ? 'error' : 'pending',
+        createdAt: new Date().toISOString(), replyCount: 0,
+        runStatus: error ? 'failed' : 'queued', runMode: 'mock',
+      }
+      repository.insert(message)
+      return message
+    },
+    context(channelId: string, threadId: string, triggerId: string, triggerBody: string) {
+      return {
+        root: (repository.findRoot(channelId, threadId)?.body ?? '').slice(0, 2000),
+        recent: repository.recent(channelId, threadId, triggerId),
+        request: triggerBody.slice(0, 2000),
+      }
+    },
+    finishAgentReply: repository.finish,
   }
 }

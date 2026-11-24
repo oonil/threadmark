@@ -1,0 +1,93 @@
+import type Database from 'better-sqlite3'
+import type { AgentRun, RunStatus } from '../../shared/types.js'
+
+type StoredRun = {
+  id: string
+  workspaceId: string
+  triggerId: string
+  replyId: string
+  agent: string
+  status: RunStatus
+  clientHash: string
+  createdAt: string
+}
+
+type Execution = {
+  id: string
+  workspaceId: string
+  triggerId: string
+  replyId: string
+  agent: string
+  spriteName: string
+  channelId: string
+  threadId: string
+  request: string
+}
+
+export function createAgentRunsRepository(database: Database.Database) {
+  const insert = database.prepare<StoredRun>(`
+    INSERT INTO agent_runs (id, workspace_id, trigger_message_id, reply_message_id, agent,
+      status, admitted, client_hash, created_at)
+    VALUES (@id, @workspaceId, @triggerId, @replyId, @agent, @status,
+      CASE @status WHEN 'queued' THEN 1 ELSE 0 END, @clientHash, @createdAt)
+  `)
+  const countWorkspace = database.prepare<[string, string], { count: number }>(`
+    SELECT COUNT(*) AS count FROM agent_runs WHERE workspace_id = ? AND created_at > ? AND admitted = 1
+  `)
+  const countClient = database.prepare<[string, string], { count: number }>(`
+    SELECT COUNT(*) AS count FROM agent_runs WHERE client_hash = ? AND created_at > ? AND admitted = 1
+  `)
+  const notifications = database.prepare<[string], AgentRun>(`
+    WITH workspace_runs AS (
+      SELECT r.id, r.agent, 'mock' AS mode, r.status, c.id AS channelId, c.name AS channelName,
+        m.parent_id AS threadId, r.created_at AS createdAt, r.rowid AS sequence
+      FROM agent_runs AS r
+      JOIN messages AS m ON m.id = r.trigger_message_id
+      JOIN channels AS c ON c.id = m.channel_id
+      WHERE r.workspace_id = ?
+    ), recent AS (
+      SELECT * FROM workspace_runs WHERE status IN ('completed', 'failed')
+      ORDER BY createdAt DESC, sequence DESC LIMIT 50
+    )
+    SELECT id, agent, mode, status, channelId, channelName, threadId, createdAt FROM (
+      SELECT 0 AS priority, * FROM workspace_runs WHERE status IN ('queued', 'working')
+      UNION ALL SELECT 1, * FROM recent
+    ) ORDER BY priority, createdAt DESC, sequence DESC
+  `)
+  const next = database.prepare<[], Execution>(`
+    SELECT r.id, r.workspace_id AS workspaceId, r.trigger_message_id AS triggerId,
+      r.reply_message_id AS replyId, r.agent, w.sprite_name AS spriteName, m.channel_id AS channelId,
+      m.parent_id AS threadId, m.body AS request
+    FROM agent_runs AS r
+    JOIN workspaces AS w ON w.id = r.workspace_id
+    JOIN messages AS m ON m.id = r.trigger_message_id
+    WHERE r.status = 'queued' AND NOT EXISTS (
+      SELECT 1 FROM agent_runs WHERE workspace_id = r.workspace_id AND status = 'working'
+    )
+    ORDER BY r.rowid LIMIT 1
+  `)
+  const claim = database.prepare<[string]>("UPDATE agent_runs SET status = 'working' WHERE id = ? AND status = 'queued'")
+  const finish = database.prepare<['completed' | 'failed', string]>(
+    "UPDATE agent_runs SET status = ? WHERE id = ? AND status = 'working'",
+  )
+  const interrupted = database.prepare<[], { id: string; replyId: string }>(
+    "SELECT id, reply_message_id AS replyId FROM agent_runs WHERE status = 'working'",
+  )
+
+  return {
+    transaction: <T>(operation: () => T) => database.transaction(operation).immediate(),
+    insert: (run: StoredRun) => insert.run(run),
+    countWorkspace: (workspaceId: string, since: string) => countWorkspace.get(workspaceId, since)!.count,
+    countClient: (clientHash: string, since: string) => countClient.get(clientHash, since)!.count,
+    notifications: (workspaceId: string) => notifications.all(workspaceId),
+    next: () => database.transaction(() => {
+      const job = next.get()
+      return job && claim.run(job.id).changes ? job : undefined
+    }).immediate(),
+    finish: (id: string, status: 'completed' | 'failed') => finish.run(status, id).changes,
+    interrupted: () => interrupted.all(),
+  }
+}
+
+export type AgentRunsRepository = ReturnType<typeof createAgentRunsRepository>
+export type RunExecution = Execution

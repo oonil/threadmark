@@ -6,8 +6,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { MentionPicker } from '@/features/agents'
 import { cn } from '@/lib/utils'
 import type { AgentInfo } from '@/types/contract'
+import { isAgentMention, splitMessageTokens } from '../lib/message-tokens'
 
 export type MentionRequest = { name: string; consume: () => void }
+
+const composerText = 'px-3 py-2 text-base leading-6 md:text-sm md:leading-5'
 
 function findMention(body: string, cursor: number) {
   const match = /(?:^|\s)@([\w-]*)$/.exec(body.slice(0, cursor))
@@ -28,6 +31,7 @@ export function ComposerField({ agents = [], mention, channelName, reply = false
   const [pickerOpen, setPickerOpen] = useState(false)
   const [active, setActive] = useState(0)
   const input = useRef<HTMLTextAreaElement>(null)
+  const highlights = useRef<HTMLDivElement>(null)
   const optionList = useRef<HTMLDivElement | null>(null)
   const setList = useCallback((list: HTMLDivElement | null) => { optionList.current = list }, [])
   const typedMention = findMention(body, cursor)
@@ -36,6 +40,13 @@ export function ComposerField({ agents = [], mention, channelName, reply = false
   const selectedIndex = matching.length ? Math.min(active, matching.length - 1) : 0
   const label = reply ? 'Reply' : 'Message'
   const canSend = Boolean(body.trim()) && !pending
+  const tokens = splitMessageTokens(body)
+  const hasHighlight = tokens.some((token, index) => index % 2 === 1 && isAgentMention(token, agents))
+
+  const syncHighlightScroll = useCallback(() => {
+    if (highlights.current && input.current) highlights.current.scrollTop = input.current.scrollTop
+  }, [])
+  useLayoutEffect(syncHighlightScroll, [body, syncHighlightScroll])
 
   function insertMention(name: string, replaceQuery: boolean) {
     const field = input.current
@@ -109,21 +120,31 @@ export function ComposerField({ agents = [], mention, channelName, reply = false
   return (
     <form onSubmit={send} className="shrink-0 bg-background p-3 pt-2 sm:px-5">
       <div className="rounded-lg border focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/40">
-        <Textarea ref={input} rows={2} aria-label={label} aria-autocomplete={agents.length ? 'list' : undefined}
-          aria-expanded={agents.length ? isOpen : undefined}
-          placeholder={reply ? 'Reply…' : channelName ? `Message #${channelName}` : 'Write a message or paste a link…'}
-          className="field-sizing-content block max-h-40 min-h-14 w-full resize-none rounded-none border-0 bg-transparent px-3 py-2 text-base focus-visible:ring-0!"
-          value={body} maxLength={8000} disabled={pending} onKeyDown={handleKeys}
-          onBlur={(event) => {
-            if (!event.relatedTarget || !event.relatedTarget.closest('[data-slot="popover-trigger"], [data-slot="popover-content"]')) setPickerOpen(false)
-          }}
-          onChange={(event) => {
-            const { value, selectionStart } = event.target
-            setBody(value)
-            setCursor(selectionStart)
-            setActive(0)
-            setPickerOpen(Boolean(findMention(value, selectionStart)))
-          }} />
+        <div className="relative">
+          {hasHighlight && (
+            <div ref={highlights} aria-hidden className={cn('pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap wrap-break-word text-transparent [scrollbar-gutter:stable]', composerText)}>
+              {tokens.map((token, index) => index % 2 === 1 && isAgentMention(token, agents)
+                ? <span key={index} className="rounded bg-accent">{token}</span>
+                : token)}
+              {body.endsWith('\n') && '\u200b'}
+            </div>
+          )}
+          <Textarea ref={input} rows={2} aria-label={label} aria-autocomplete={agents.length ? 'list' : undefined}
+            aria-expanded={agents.length ? isOpen : undefined}
+            placeholder={reply ? 'Reply…' : channelName ? `Message #${channelName}` : 'Write a message or paste a link…'}
+            className={cn('relative field-sizing-content block max-h-40 min-h-14 w-full resize-none rounded-none border-0 bg-transparent [scrollbar-gutter:stable] focus-visible:ring-0!', composerText)}
+            value={body} maxLength={8000} disabled={pending} onKeyDown={handleKeys} onScroll={syncHighlightScroll}
+            onBlur={(event) => {
+              if (!event.relatedTarget || !event.relatedTarget.closest('[data-slot="popover-trigger"], [data-slot="popover-content"]')) setPickerOpen(false)
+            }}
+            onChange={(event) => {
+              const { value, selectionStart } = event.target
+              setBody(value)
+              setCursor(selectionStart)
+              setActive(0)
+              setPickerOpen(Boolean(findMention(value, selectionStart)))
+            }} />
+        </div>
         <div className="flex min-h-10 items-center justify-between gap-2 rounded-b-lg bg-muted px-2 py-1">
           <div>{agents.length > 0 && <MentionPicker agents={matching} open={isOpen} active={selectedIndex}
             onListRef={setList} onActiveChange={setActive} onKeys={handlePickerKeys} onOpenChange={(open) => {

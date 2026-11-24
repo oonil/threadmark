@@ -1,8 +1,7 @@
 import { MentionChip } from '@/features/agents'
 import type { AgentInfo } from '@/types/contract'
+import { isAgentMention, splitMessageTokens } from '../lib/message-tokens'
 import { LinkUnfurl } from './link-unfurl'
-
-const tokenPattern = /(https?:\/\/[^\s<>"']+|(?<![\p{L}\p{N}_@.-])@[\p{L}\p{N}_-]+)/giu
 
 function parseLink(part: string) {
   const address = part.replace(/[.,!?;:]+$/, '')
@@ -14,14 +13,13 @@ function parseLink(part: string) {
 }
 
 export function MessageBody({ body, agents }: { body: string; agents: AgentInfo[] }) {
-  const tokens = body.split(tokenPattern)
+  const tokens = splitMessageTokens(body)
   const firstLink = tokens.filter((part, index) => index % 2 !== 0 && !part.startsWith('@')).map(parseLink).find(Boolean)
   const standaloneLink = Boolean(firstLink && tokens.length === 3 && !tokens[0].trim() && !tokens[2].trim())
   const text = tokens.map((part, index) => {
     if (index % 2 === 0) return part
     if (part.startsWith('@')) {
-      const agent = agents.find(({ name }) => name.toLowerCase() === part.slice(1).toLowerCase())
-      return agent ? <MentionChip key={index} name={agent.name} /> : part
+      return isAgentMention(part, agents) ? <MentionChip key={index} name={part.slice(1)} /> : part
     }
     const address = part.replace(/[.,!?;:]+$/, '')
     const link = parseLink(part)

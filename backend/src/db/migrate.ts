@@ -18,6 +18,20 @@ export function migrateDatabase(database: Database.Database) {
     if (!runColumns.some(({ name }) => name === 'mode')) {
       database.exec("ALTER TABLE agent_runs ADD COLUMN mode TEXT NOT NULL DEFAULT 'mock'")
     }
+    if (!runColumns.some(({ name }) => name === 'model')) {
+      database.exec('ALTER TABLE agent_runs ADD COLUMN model TEXT')
+    }
+    if (!runColumns.some(({ name }) => name === 'context_json')) {
+      database.exec('ALTER TABLE agent_runs ADD COLUMN context_json TEXT')
+    }
+    const agentColumns = database.prepare<[], { name: string; notnull: number }>('PRAGMA table_info(agents)').all()
+    if (agentColumns.some(({ name, notnull }) => name === 'library_slug' && notnull)) {
+      database.exec('ALTER TABLE agents RENAME TO agents_legacy')
+      database.exec(schema)
+      database.exec(`INSERT INTO agents (workspace_id, slug, library_slug, display_name, description, base_prompt, mode)
+        SELECT workspace_id, slug, library_slug, display_name, description, base_prompt, mode FROM agents_legacy;
+        DROP TABLE agents_legacy;`)
+    }
 
     if (database.pragma('user_version', { simple: true }) === 0) {
       database.prepare(`

@@ -2,14 +2,20 @@ import { AppError } from '../../shared/errors.js'
 import type { AgentInfo } from '../../shared/types.js'
 import type { AgentDefinition, AgentLibraryRepository } from './agent-library.repository.js'
 
-export function createAgentLibraryService(repository: AgentLibraryRepository, runnerReady: boolean) {
+export function createAgentLibraryService(repository: AgentLibraryRepository, runnerReady: boolean, piModel?: string) {
   function describe({ name, displayName, description, mode }: AgentDefinition): AgentInfo {
+    if (mode === 'pi') return { name, displayName, description, mode, available: runnerReady && Boolean(piModel) }
     return { name, displayName, description, available: runnerReady && mode === 'mock' }
   }
 
   return {
     templates: repository.listTemplates,
     installed: (workspaceId: string) => repository.listInstalled(workspaceId).map(describe),
+    create(workspaceId: string, input: Omit<AgentDefinition, 'mode'>) {
+      const agent = { ...input, mode: 'pi' }
+      if (!repository.create(workspaceId, agent)) throw new AppError('BAD_REQUEST', 'That mention name is already in use or reserved')
+      return describe(agent)
+    },
     install(workspaceId: string, slug: string) {
       return repository.transaction(() => {
         const created = repository.install(workspaceId, slug)

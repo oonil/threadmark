@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { workspaceKeys } from '@/features/workspace'
-import type { AgentTemplate, Workspace } from '@/types/contract'
-import { getAgentLibrary, installAgent } from '../api/agent-library.api'
+import type { AgentInfo, AgentTemplate, CreateAgentInput, Workspace } from '@/types/contract'
+import { createAgent, getAgentLibrary, installAgent } from '../api/agent-library.api'
 
 const libraryKey = (key: string) => ['agents-library', key] as const
 
@@ -11,19 +11,38 @@ export function useAgentLibrary(key: string) {
 
 export function useInstallAgent(key: string, name: string) {
   const queryClient = useQueryClient()
+  const cacheAgent = useCacheAgent(key)
   return useMutation({
     mutationFn: () => installAgent(key, name),
     onSuccess: async (agent) => {
-      const workspace = { queryKey: workspaceKeys.detail(key) }
       const library = { queryKey: libraryKey(key) }
-      await Promise.all([queryClient.cancelQueries(workspace), queryClient.cancelQueries(library)])
-      queryClient.setQueryData<Workspace>(workspace.queryKey, (data) =>
-        data && { ...data, agents: [...data.agents.filter(({ name }) => name !== agent.name), agent] })
+      await Promise.all([cacheAgent(agent), queryClient.cancelQueries(library)])
       queryClient.setQueryData<{ agents: AgentTemplate[] }>(library.queryKey, (data) =>
         data && { agents: data.agents.map((template) =>
           template.name === name ? { ...template, installed: true } : template) })
-      void queryClient.invalidateQueries(workspace)
       void queryClient.invalidateQueries(library)
     },
   })
+}
+
+export function useCreateAgent(key: string, onCreated: (agent: AgentInfo) => void) {
+  const cacheAgent = useCacheAgent(key)
+  return useMutation({
+    mutationFn: (input: CreateAgentInput) => createAgent(key, input),
+    onSuccess: async (agent) => {
+      await cacheAgent(agent)
+      onCreated(agent)
+    },
+  })
+}
+
+function useCacheAgent(key: string) {
+  const queryClient = useQueryClient()
+  return async (agent: AgentInfo) => {
+    const queryKey = workspaceKeys.detail(key)
+    await queryClient.cancelQueries({ queryKey })
+    queryClient.setQueryData<Workspace>(queryKey, (data) =>
+      data && { ...data, agents: [...data.agents.filter(({ name }) => name !== agent.name), agent] })
+    void queryClient.invalidateQueries({ queryKey })
+  }
 }

@@ -12,7 +12,7 @@ export type Message = {
 }
 
 export type AgentRunStatus = 'queued' | 'working' | 'completed' | 'failed'
-export type AgentRunMode = 'mock'
+export type AgentRunMode = 'mock' | 'pi'
 export type AgentRun = {
   id: string
   agent: string
@@ -26,6 +26,7 @@ export type AgentRun = {
 
 export type Channel = { id: string; name: string; description: string | null; createdAt: string }
 export type ChannelInput = { name: string; description?: string }
-export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean }
+export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean; mode?: AgentRunMode }
+export type CreateAgentInput = Pick<AgentInfo, 'name' | 'displayName' | 'description'> & { basePrompt: string }
 export type AgentTemplate = { name: string; displayName: string; description: string; installed: boolean }
 export type Workspace = { channels: Channel[]; agents: AgentInfo[] }

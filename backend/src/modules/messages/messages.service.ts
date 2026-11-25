@@ -1,6 +1,6 @@
 import { AppError } from '../../shared/errors.js'
 import { createId } from '../../shared/ids.js'
-import type { Message } from '../../shared/types.js'
+import type { AgentMode, Message } from '../../shared/types.js'
 import type { createMessagesRepository } from './messages.repository.js'
 
 export type MessagesService = ReturnType<typeof createMessagesService>
@@ -26,12 +26,12 @@ export function createMessagesService(repository: ReturnType<typeof createMessag
       repository.insert(message)
       return message
     },
-    createAgentReply(source: Message, agent: string, error?: string): Message {
+    createAgentReply(source: Message, agent: string, mode: AgentMode, error?: string): Message {
       const message: Message = {
         id: createId(), channelId: source.channelId, parentId: source.parentId,
         author: `agent:${agent}`, body: error ?? '', status: error ? 'error' : 'pending',
         createdAt: new Date().toISOString(), replyCount: 0,
-        runStatus: error ? 'failed' : 'queued', runMode: 'mock',
+        runStatus: error ? 'failed' : 'queued', runMode: mode,
       }
       repository.insert(message)
       return message

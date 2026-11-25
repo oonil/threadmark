@@ -9,5 +9,8 @@ export type AgentRunner = (input: {
   agent: string
   basePrompt: string
   mode: string
+  model?: string | null
   context: AgentContext
 }, signal?: AbortSignal) => Promise<string>
+
+export class AgentExecutionError extends Error {}

@@ -9,6 +9,8 @@ type StoredRun = {
   agent: string
   basePrompt: string
   mode: string
+  model: string | null
+  contextJson: string | null
   status: RunStatus
   clientHash: string
   createdAt: string
@@ -22,6 +24,8 @@ type Execution = {
   agent: string
   basePrompt: string
   mode: string
+  model: string | null
+  contextJson: string | null
   spriteName: string
   channelId: string
   threadId: string
@@ -31,9 +35,9 @@ type Execution = {
 export function createAgentRunsRepository(database: Database.Database) {
   const insert = database.prepare<StoredRun>(`
     INSERT INTO agent_runs (id, workspace_id, trigger_message_id, reply_message_id, agent,
-      status, admitted, client_hash, created_at, base_prompt, mode)
+      status, admitted, client_hash, created_at, base_prompt, mode, model, context_json)
     VALUES (@id, @workspaceId, @triggerId, @replyId, @agent, @status,
-      CASE @status WHEN 'queued' THEN 1 ELSE 0 END, @clientHash, @createdAt, @basePrompt, @mode)
+      CASE @status WHEN 'queued' THEN 1 ELSE 0 END, @clientHash, @createdAt, @basePrompt, @mode, @model, @contextJson)
   `)
   const countWorkspace = database.prepare<[string, string], { count: number }>(`
     SELECT COUNT(*) AS count FROM agent_runs WHERE workspace_id = ? AND created_at > ? AND admitted = 1
@@ -61,7 +65,7 @@ export function createAgentRunsRepository(database: Database.Database) {
   const next = database.prepare<[], Execution>(`
     SELECT r.id, r.workspace_id AS workspaceId, r.trigger_message_id AS triggerId,
       r.reply_message_id AS replyId, r.agent, COALESCE(r.base_prompt, 'Return a deterministic mock thread reply.') AS basePrompt,
-      r.mode, w.sprite_name AS spriteName, m.channel_id AS channelId,
+      r.mode, r.model, r.context_json AS contextJson, w.sprite_name AS spriteName, m.channel_id AS channelId,
       m.parent_id AS threadId, m.body AS request
     FROM agent_runs AS r
     JOIN workspaces AS w ON w.id = r.workspace_id

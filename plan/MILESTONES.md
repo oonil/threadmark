@@ -83,7 +83,15 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 
 - Seed an editable, shared `mock` definition in `agents_library`. A workspace explicitly installs a copy into `agents`. Snapshot the installed base prompt and mode for queued runs. Preserve existing Reader history and allow previously queued Reader runs to finish through mock execution.
 - Add the Agent Library, install action, and installed-agent sidebar, details, and picker. Verify installation scope, restart, and two real Sprite runs with the same workspace.
-- Follow separately with an OpenRouter-powered Reader template using the same prompt and thread context interface. Keep Mock available for verification.
+- Keep Mock available for verification. Follow separately with live Pi execution and workspace agent creation.
+
+---
+
+## M4 follow-up: Custom agents and live Pi tasks
+
+- Create a workspace-scoped agent through Agent Library and invoke it by mentioning its slug in a thread.
+- Queue the configured model, base prompt and bounded thread snapshot. Run a fresh Pi session through the Fly OpenRouter connector using only the read-thread and list-saved-links tools.
+- Verify a live run, workspace isolation, failure feedback, persisted reply links in Notifications, and compatibility with Mock.
 
 ---
 

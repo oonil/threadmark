@@ -1,6 +1,7 @@
 export type Channel = { id: string; name: string; description: string | null; createdAt: string }
 
 export type RunStatus = 'queued' | 'working' | 'completed' | 'failed'
+export type AgentMode = 'mock' | 'pi'
 
 export type Message = {
   id: string
@@ -11,16 +12,16 @@ export type Message = {
   status: 'done' | 'pending' | 'error'
   createdAt: string
   runStatus?: RunStatus
-  runMode?: 'mock'
+  runMode?: AgentMode
   replyCount: number
 }
 
-export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean }
+export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean; mode?: AgentMode }
 
 export type AgentRun = {
   id: string
   agent: string
-  mode: 'mock'
+  mode: AgentMode
   status: RunStatus
   channelId: string
   channelName: string

@@ -1,5 +1,5 @@
 > NOTE: `plan/API-CONTRACT.md` supersedes this spec where they differ.
-> M4 executes the installable `@mock` agent on real Fly Sprites. SQLite holds shared templates in `agents_library` and workspace copies in `agents`. Model calls, page retrieval, and the OpenRouter connector are deferred. The Ollama setup below describes the earlier design.
+> Threadmark runs installable `@mock` agents and custom Pi agents on real Fly Sprites. SQLite holds shared templates in `agents_library` and workspace agents in `agents`. Pi uses the Fly OpenRouter connector and read-only tools over thread text and saved URLs. Page retrieval is deferred. The Ollama setup below describes the earlier design.
 
 
 # Threadmark: Core Spec (Hacksgiving MVP)
@@ -9,7 +9,7 @@ A Slack-like workspace for one person. Save links and notes in channels, and `@m
 **Core principle:** the workspace is the foundation. Agents extend what you can do with it.
 
 **Deadline:** submit by midnight PST, Sunday Nov 29, 2026.
-**Hackathon requirements:** the agent runs on a Fly Sprite and uses at least one Sprites connector (Ollama).
+**Hackathon requirements:** the agent runs on a Fly Sprite and uses at least one Sprites connector. Threadmark uses OpenRouter for live Pi runs.
 
 ---
 
@@ -20,7 +20,7 @@ A Slack-like workspace for one person. Save links and notes in channels, and `@m
 - Channels: create, list.
 - Messages: create, list. Thread replies.
 - `@mention` parsing. Agents are config, run by one shared runtime.
-- Install `@mock` from the shared Agent Library to test Sprite execution. The OpenRouter-powered Reader template follows separately.
+- Install `@mock` to test Sprite execution or create a custom Pi agent with a workspace-specific base prompt.
 - Agent reply saved into the thread.
 - Basic keyword search over messages (only if time is left).
 

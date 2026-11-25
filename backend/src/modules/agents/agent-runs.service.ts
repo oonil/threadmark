@@ -4,7 +4,7 @@ import type { MessagesService } from '../messages/messages.service.js'
 import type { WorkspacesService } from '../workspaces/workspaces.service.js'
 import type { AgentRunsRepository, RunExecution } from './agent-runs.repository.js'
 import type { AgentLibraryService } from './agent-library.service.js'
-import type { AgentRunner } from './agents.runner.js'
+import { AgentExecutionError, type AgentContext, type AgentRunner } from './agents.runner.js'
 
 const limitWindowMs = 10 * 60 * 1000
 const workspaceLimit = 10
@@ -18,6 +18,7 @@ export function createAgentRunsService(
   library: AgentLibraryService,
   runner?: AgentRunner,
   signal?: AbortSignal,
+  piModel?: string,
 ) {
   let scheduled = false
 
@@ -31,11 +32,15 @@ export function createAgentRunsService(
 
   async function execute(run: RunExecution, runAgent: AgentRunner) {
     try {
-      const context = messages.context(run.channelId, run.threadId, run.triggerId, run.request)
-      const reply = await runAgent({ agent: run.agent, spriteName: run.spriteName, basePrompt: run.basePrompt, mode: run.mode, context }, signal)
+      const context = run.contextJson ? JSON.parse(run.contextJson) as AgentContext
+        : messages.context(run.channelId, run.threadId, run.triggerId, run.request)
+      const reply = await runAgent({ agent: run.agent, spriteName: run.spriteName, basePrompt: run.basePrompt,
+        mode: run.mode, model: run.model, context }, signal)
       if (!signal?.aborted) finalize(run, 'completed', reply)
-    } catch {
-      if (!signal?.aborted) finalize(run, 'failed', `The Sprite run failed. Mention @${run.agent} again to retry.`)
+    } catch (error) {
+      if (!signal?.aborted) finalize(run, 'failed', error instanceof AgentExecutionError
+        ? `${error.message} Mention @${run.agent} again to retry.`
+        : `The Sprite run failed. Mention @${run.agent} again to retry.`)
     } finally {
       schedule()
     }
@@ -77,7 +82,9 @@ export function createAgentRunsService(
         let problem: string | undefined
         if (!runner) {
           problem = 'The agent is unavailable. Set SPRITES_API_TOKEN in backend/.env and restart the backend.'
-        } else if (agent.mode !== 'mock') {
+        } else if (agent.mode === 'pi' && !piModel) {
+          problem = 'Pi is unavailable. Configure the Fly OpenRouter connector and model, then restart the backend.'
+        } else if (agent.mode !== 'mock' && agent.mode !== 'pi') {
           problem = 'This agent execution mode is unavailable.'
         } else if (repository.countWorkspace(workspaceId, since) >= workspaceLimit ||
             repository.countClient(clientHash, since) >= clientLimit) {
@@ -86,9 +93,13 @@ export function createAgentRunsService(
           problem = 'The workspace Sprite limit has been reached.'
         }
 
-        const agentReply = messages.createAgentReply(message, agent.name, problem)
+        const mode = agent.mode === 'pi' ? 'pi' : 'mock'
+        const agentReply = messages.createAgentReply(message, agent.name, mode, problem)
+        const contextJson = mode === 'pi' && !problem && parentId
+          ? JSON.stringify(messages.context(channelId, parentId, message.id, body)) : null
         repository.insert({
-          id: createId(), agent: agent.name, basePrompt: agent.basePrompt, mode: agent.mode,
+          id: createId(), agent: agent.name, basePrompt: agent.basePrompt, mode,
+          model: mode === 'pi' ? piModel ?? null : null, contextJson,
           workspaceId, triggerId: message.id, replyId: agentReply.id,
           status: problem ? 'failed' : 'queued', clientHash, createdAt: agentReply.createdAt,
         })

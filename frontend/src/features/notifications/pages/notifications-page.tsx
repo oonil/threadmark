@@ -38,6 +38,7 @@ export function NotificationsPage() {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-medium">@{run.agent}</span>
                       {run.mode === 'mock' && <Badge variant="outline">Mock</Badge>}
+                      {run.mode === 'pi' && <Badge variant="outline">Pi</Badge>}
                       <RunStatus status={run.status} />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">

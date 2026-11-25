@@ -24,6 +24,7 @@ export function AgentPage() {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h1 className="text-xl font-semibold">{agent.displayName}</h1>
               <Badge variant="outline">{agent.available === false ? 'Unavailable' : 'Available'}</Badge>
+              {agent.mode === 'pi' && <Badge variant="outline">Pi</Badge>}
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{agent.description}</p>
           </div>
@@ -43,6 +44,11 @@ export function AgentPage() {
             It uses the text you provide. Link fetching and model calls are planned for a later release.
           </p>
           {agent.available === false && <p className="text-sm text-muted-foreground">Mock needs a configured Fly Sprites token before it can run.</p>}
+        </section>}
+        {agent.mode === 'pi' && <section className="space-y-2">
+          <h2 className="font-semibold">How it runs</h2>
+          <p className="text-sm text-muted-foreground">Pi runs on this workspace’s Fly Sprite. It can read the thread and list its saved URLs using the configured OpenRouter model.</p>
+          {agent.available === false && <p className="text-sm text-muted-foreground">Pi needs a configured Fly OpenRouter connector and model before it can run.</p>}
         </section>}
       </div>
     </main>

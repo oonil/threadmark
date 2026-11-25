@@ -28,6 +28,7 @@ export function AgentMessage(props: AgentMessageProps) {
           <span className="font-semibold">{props.name}</span>
           <Badge className="bg-accent text-accent-foreground">Agent</Badge>
           {props.runMode === 'mock' && <Badge variant="outline">Mock</Badge>}
+          {props.runMode === 'pi' && <Badge variant="outline">Pi</Badge>}
           {props.time && <span className="text-xs text-muted-foreground">{props.time}</span>}
           {props.runStatus && props.state !== 'pending' && <RunStatus status={props.runStatus} />}
         </div>

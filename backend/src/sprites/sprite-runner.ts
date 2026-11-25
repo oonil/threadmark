@@ -2,19 +2,40 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { APIError, SpritesClient, type Sprite } from '@fly/sprites'
 import { z } from 'zod'
-import type { AgentRunner } from '../modules/agents/agents.runner.js'
+import { AgentExecutionError, type AgentRunner } from '../modules/agents/agents.runner.js'
 
-const workerSource = readFileSync(new URL('./reader-worker.mjs', import.meta.url), 'utf8')
-const workerVersion = createHash('sha256').update(workerSource).digest('hex').slice(0, 16)
+function loadWorker(name: 'reader' | 'pi') {
+  const source = readFileSync(new URL(`./${name}-worker.mjs`, import.meta.url), 'utf8')
+  return { name, source, version: createHash('sha256').update(source).digest('hex').slice(0, 16) }
+}
+
+const mockWorker = loadWorker('reader')
+const piWorker = loadWorker('pi')
 const resultSchema = z.object({ reply: z.string().min(1).max(4_000) })
+const piResultSchema = z.object({
+  reply: z.string(), status: z.number().nullable(), failure: z.string().nullable(),
+  code: z.number().nullable(), stopReason: z.string().nullable(),
+})
 const bootstrap = `
 import { mkdir, rename, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 
-const [version, source] = process.argv.slice(1)
+const [name, version, inlineSource] = process.argv.slice(1)
+let source = inlineSource
+let payload
+if (name === 'pi') {
+  let input = ''
+  for await (const chunk of process.stdin.setEncoding('utf8')) {
+    input += chunk
+    if (input.length > 100_000) throw new Error('Pi input exceeded its limit')
+  }
+  const envelope = JSON.parse(input)
+  source = envelope.source
+  payload = envelope.payload
+}
 const dir = homedir() + '/.threadmark'
-const file = dir + '/reader-' + version + '.mjs'
+const file = dir + '/' + name + '-' + version + '.mjs'
 await mkdir(dir, { recursive: true, mode: 0o700 })
 try {
   await stat(file)
@@ -24,7 +45,8 @@ try {
   await writeFile(temporary, source, { mode: 0o600 })
   await rename(temporary, file)
 }
-await import(pathToFileURL(file).href)
+const worker = await import(pathToFileURL(file).href)
+if (name === 'pi') console.log(JSON.stringify(await worker.runPiTask(payload)))
 `
 
 export interface SpriteTransport {
@@ -42,27 +64,29 @@ async function privateSprite(client: SpritesClient, name: string) {
   }
 }
 
-function runWorker(sprite: Sprite, payload: string, signal?: AbortSignal) {
-  const deadline = AbortSignal.timeout(45_000)
+function runWorker(sprite: Sprite, payload: string, worker: ReturnType<typeof loadWorker>, signal?: AbortSignal) {
+  const deadline = AbortSignal.timeout(worker.name === 'pi' ? 90_000 : 45_000)
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline
   stop.throwIfAborted()
   return new Promise<string>((resolve, reject) => {
-    const command = sprite.spawn('node', ['--input-type=module', '-e', bootstrap, workerVersion, workerSource])
+    const args = ['--input-type=module', '-e', bootstrap, worker.name, worker.version]
+    if (worker.name === 'reader') args.push(worker.source)
+    const command = sprite.spawn('node', args)
     let output = ''
     const fail = () => {
       stop.removeEventListener('abort', fail)
       command.close()
-      reject(new Error('The Sprite worker did not complete'))
+      reject(new AgentExecutionError('The Sprite worker did not complete.'))
     }
     stop.addEventListener('abort', fail, { once: true })
     command.on('error', fail)
     command.once('spawn', () => {
       if (stop.aborted) fail()
-      else command.stdin.end(payload)
+      else command.stdin.end(worker.name === 'pi' ? JSON.stringify({ source: worker.source, payload: JSON.parse(payload) }) : payload)
     })
     command.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       output += chunk
-      if (output.length > 16_000) fail()
+      if (output.length > 32_000) fail()
     })
     command.stderr.resume()
     command.once('exit', (code: number) => {
@@ -73,14 +97,34 @@ function runWorker(sprite: Sprite, payload: string, signal?: AbortSignal) {
   })
 }
 
-export function createFlySpriteTransport(token: string): SpriteTransport {
+export function createFlySpriteTransport(token: string, worker = mockWorker): SpriteTransport {
   const client = new SpritesClient(token)
   return {
     async execute(name, payload, signal) {
       signal?.throwIfAborted()
       const sprite = await privateSprite(client, name)
-      return runWorker(sprite, payload, signal)
+      return runWorker(sprite, payload, worker, signal)
     },
+  }
+}
+
+export function createFlyAgentRunner(token: string, openRouterBaseUrl?: string): AgentRunner {
+  const mock = createSpriteRunner(createFlySpriteTransport(token))
+  const pi = createFlySpriteTransport(token, piWorker)
+  return async (input, signal) => {
+    if (input.mode !== 'pi') return mock(input, signal)
+    if (!openRouterBaseUrl || !input.model) throw new AgentExecutionError('The Fly OpenRouter connector or model is unavailable.')
+    const raw = await pi.execute(input.spriteName, JSON.stringify({
+      baseUrl: openRouterBaseUrl, model: input.model, basePrompt: input.basePrompt, context: input.context,
+    }), signal)
+    const result = piResultSchema.parse(JSON.parse(raw))
+    if (result.failure === 'openrouter_key_limit') throw new AgentExecutionError('OpenRouter rejected the connector key’s spending limit.')
+    if (result.failure === 'openrouter_training_policy') throw new AgentExecutionError('OpenRouter blocked this provider under your privacy settings.')
+    if (result.status === 429) throw new AgentExecutionError('OpenRouter rate limited this run.')
+    if (result.status === 401 || result.status === 403) throw new AgentExecutionError('Fly or OpenRouter denied connector access.')
+    if (result.status === 404) throw new AgentExecutionError('OpenRouter could not route this model or connector endpoint.')
+    if (result.code !== 0 || result.stopReason !== 'stop' || !result.reply) throw new AgentExecutionError('Pi did not return a completed answer.')
+    return result.reply
   }
 }
 

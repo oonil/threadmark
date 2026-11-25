@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3'
-import type { Message, RunStatus } from '../../shared/types.js'
+import type { AgentMode, Message, RunStatus } from '../../shared/types.js'
 
-type MessageRow = Message & { runStatus: RunStatus | null }
+type MessageRow = Omit<Message, 'runStatus' | 'runMode'> & { runStatus: RunStatus | null; runMode: AgentMode | null }
 
 export function createMessagesRepository(database: Database.Database) {
   const findRoot = database.prepare<[string, string], { body: string }>(
@@ -9,7 +9,7 @@ export function createMessagesRepository(database: Database.Database) {
   )
   const list = database.prepare<[string, string | null], MessageRow>(`
     SELECT m.id, m.channel_id AS channelId, m.parent_id AS parentId,
-      m.author, m.body, m.status, m.created_at AS createdAt, ar.status AS runStatus,
+      m.author, m.body, m.status, m.created_at AS createdAt, ar.status AS runStatus, ar.mode AS runMode,
       (SELECT COUNT(*) FROM messages AS r WHERE r.channel_id = m.channel_id AND r.parent_id = m.id)
         AS replyCount
     FROM messages AS m LEFT JOIN agent_runs AS ar ON ar.reply_message_id = m.id
@@ -33,8 +33,8 @@ export function createMessagesRepository(database: Database.Database) {
   return {
     findRoot: (channelId: string, parentId: string) => findRoot.get(channelId, parentId),
     list: (channelId: string, parentId: string | null): Message[] =>
-      list.all(channelId, parentId).map(({ runStatus, ...message }) =>
-        runStatus ? { ...message, runStatus, runMode: 'mock' } : message),
+      list.all(channelId, parentId).map(({ runStatus, runMode, ...message }) =>
+        runStatus && runMode ? { ...message, runStatus, runMode } : message),
     recent: (channelId: string, threadId: string, triggerId: string) =>
       recent.all(channelId, threadId, triggerId).reverse().map(({ body }) => body.slice(0, 1000)),
     finish: (id: string, status: 'done' | 'error', body: string) => finish.run(body, status, id),

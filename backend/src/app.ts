@@ -25,14 +25,15 @@ import { handleError, notFound } from './shared/error-handler.js'
 
 export function createApp(database: Database.Database, options: {
   agentRunner?: AgentRunner
+  piModel?: string
   signal?: AbortSignal
   trustFlyProxy?: boolean
 } = {}) {
   const channels = createChannelsService(createChannelsRepository(database))
   const workspaces = createWorkspacesService(createWorkspacesRepository(database), channels)
   const messages = createMessagesService(createMessagesRepository(database))
-  const library = createAgentLibraryService(createAgentLibraryRepository(database), Boolean(options.agentRunner))
-  const runs = createAgentRunsService(createAgentRunsRepository(database), messages, workspaces, library, options.agentRunner, options.signal)
+  const library = createAgentLibraryService(createAgentLibraryRepository(database), Boolean(options.agentRunner), options.piModel)
+  const runs = createAgentRunsService(createAgentRunsRepository(database), messages, workspaces, library, options.agentRunner, options.signal, options.piModel)
   const workspaceController = createWorkspacesController(workspaces, channels, library.installed)
 
   const workspace = new Hono<WorkspaceEnv>()

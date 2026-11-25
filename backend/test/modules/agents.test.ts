@@ -14,14 +14,17 @@ function setup() {
     database.close()
   })
 
-  function boot(agentRunner?: AgentRunner, trustFlyProxy?: boolean) {
+  function boot(agentRunner?: AgentRunner, trustFlyProxy?: boolean, piModel?: string) {
     const controller = new AbortController()
     controllers.push(controller)
-    const app = createApp(database, { agentRunner, signal: controller.signal, trustFlyProxy })
+    const app = createApp(database, { agentRunner, piModel, signal: controller.signal, trustFlyProxy })
     return {
       stop: () => controller.abort(),
       get: async (path: string) => (await app.request(path)).json(),
       install: (base: string, name: string) => app.request(`${base}/agents-library/${name}/install`, { method: 'POST' }),
+      createAgent: (base: string, body: object) => app.request(`${base}/agents`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      }),
       post: async (path: string, body?: object, address?: string) => {
         const headers = new Headers({ 'Content-Type': 'application/json' })
         if (address) headers.set('Fly-Client-IP', address)
@@ -186,4 +189,33 @@ test('installs independent workspace copies and keeps prompts private', async ()
   expect(database.prepare('SELECT base_prompt FROM agents ORDER BY rowid').pluck().all()).toEqual([
     expect.stringContaining('deterministic mock reply'), 'New library instructions',
   ])
+})
+
+test('creates workspace Pi agents and snapshots their model, prompt, and thread at submission', async () => {
+  const { boot, database } = setup()
+  const runner = vi.fn<AgentRunner>().mockResolvedValue('Grounded Pi response')
+  const app = boot(runner, false, 'openrouter/free')
+  const first = await createThread(app, false)
+  const other = await createThread(app, false)
+  const input = { name: 'note-helper', displayName: 'Note Helper', description: 'Summarize notes', basePrompt: 'The private base prompt' }
+  const created = await app.createAgent(first.base, input)
+  expect(created.status).toBe(201)
+  expect(await created.json()).toEqual({ name: input.name, displayName: input.displayName, description: input.description, mode: 'pi', available: true })
+  expect((await app.createAgent(first.base, input)).status).toBe(400)
+  expect((await app.createAgent(first.base, { ...input, name: 'mock' })).status).toBe(400)
+  expect((await app.get(other.base)).agents).toEqual([])
+  expect((await app.post(other.messages, { parentId: other.rootId, body: '@note-helper explain' })).agentReply).toBeNull()
+
+  const run = await app.post(first.messages, { parentId: first.rootId, body: '@note-helper explain' })
+  expect(run.agentReply).toMatchObject({ runMode: 'pi', runStatus: 'queued' })
+  expect(database.prepare('SELECT model, base_prompt AS prompt, context_json AS context FROM agent_runs').get()).toEqual({
+    model: 'openrouter/free', prompt: input.basePrompt,
+    context: JSON.stringify({ root: 'Saved thread root', recent: [], request: '@note-helper explain' }),
+  })
+  await vi.waitFor(async () => {
+    expect((await app.get(`${first.base}/notifications`)).runs).toEqual([expect.objectContaining({ mode: 'pi', status: 'completed' })])
+    expect((await app.get(`${first.messages}?parentId=${first.rootId}`)).messages)
+      .toContainEqual(expect.objectContaining({ id: run.agentReply.id, runMode: 'pi', body: 'Grounded Pi response' }))
+  })
+  expect(runner.mock.calls[0]?.[0]).toMatchObject({ model: 'openrouter/free', basePrompt: input.basePrompt })
 })

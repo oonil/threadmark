@@ -22,12 +22,12 @@ type Message = {
   status: "done" | "pending" | "error";  // "pending"/"error" only for agent messages
   createdAt: string;
   runStatus?: "queued" | "working" | "completed" | "failed";
-  runMode?: "mock";
+  runMode?: "mock" | "pi";
   replyCount: number;           // number of thread replies (0 for replies themselves)
 };
 
 type Channel = { id: string; name: string; description: string | null; createdAt: string };
-type AgentInfo = { name: string; displayName: string; description: string; available?: boolean };
+type AgentInfo = { name: string; displayName: string; description: string; available?: boolean; mode?: "mock" | "pi" };
 type AgentTemplate = { name: string; displayName: string; description: string; installed: boolean };
 ```
 
@@ -51,6 +51,10 @@ The `unsorted` channel appears first. Other channels are ordered by createdAt as
 ### POST /api/w/:key/agents-library/:name/install
 
 Installs a copy of the selected template in this workspace. Body: none. Returns `201 AgentInfo` on first install and `200 AgentInfo` on a repeat. Unknown templates return 404 `NOT_FOUND`.
+
+### POST /api/w/:key/agents
+
+Creates a custom Pi agent in the workspace. Body: `{ "name": string, "displayName": string, "description": string, "basePrompt": string }`. The mention name is 1–40 lowercase letters, digits or internal dashes. Display name is 1–80 characters, description is 1–200, and base prompt is 1–2,000, with surrounding whitespace trimmed. Names are unique within the workspace and library template names are reserved. Returns `201 AgentInfo` without the prompt. Invalid or duplicate names and reserved template names return 400 `BAD_REQUEST`.
 
 ### POST /api/w/:key/channels
 Body: `{ "name": string, "description"?: string }`. Name is 1 to 40 chars, trimmed, lowercase letters/digits/dashes only, and unique within the workspace. Description is trimmed and limited to 200 chars. Omitted or blank descriptions are returned as `null`.
@@ -76,8 +80,8 @@ Body: `{ "body": string, "parentId"?: string }` (body 1 to 8000 chars).
 
 - When Sprites are configured, an explicit, case-insensitive `@mock` in a thread reply triggers an installed Mock run inside a real private Fly Sprite. Unknown mentions and top-level messages are saved as text.
 - The user message, agent reply, and queued run are saved atomically. `agentReply` uses the same thread root as the user reply. A rate limit or Sprite cap preserves the user message and creates a failed run and an error reply.
-- `runStatus` is `queued` or `working` while the agent message is pending, `completed` when it is done, or `failed` on error. Agent replies from M4 carry `runMode: "mock"`. Clients poll every 2 seconds while a displayed run is active.
-- A workspace starts with no installed agents. Resolve the first installed mention in a thread reply. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. OpenRouter and fetching pages are deferred.
+- `runStatus` is `queued` or `working` while the agent message is pending, `completed` when it is done, or `failed` on error. Agent replies carry `runMode: "mock"` or `"pi"`. Clients poll every 2 seconds while a displayed run is active.
+- A workspace starts with no installed agents. Resolve the first installed mention in a thread reply. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenRouter connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread or list its saved URLs. Page fetching is deferred.
 
 ### GET /api/w/:key/notifications
 
@@ -87,7 +91,7 @@ Body: `{ "body": string, "parentId"?: string }` (body 1 to 8000 chars).
 type AgentRun = {
   id: string;
   agent: string;
-  mode: "mock";
+  mode: "mock" | "pi";
   status: "queued" | "working" | "completed" | "failed";
   channelId: string;
   channelName: string;

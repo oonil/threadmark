@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3'
 import type { AgentInfo, AgentTemplate } from '../../shared/types.js'
 
-export type AgentDefinition = Omit<AgentInfo, 'available'> & { basePrompt: string; mode: string }
+export type AgentDefinition = Omit<AgentInfo, 'available' | 'mode'> & { basePrompt: string; mode: string }
 
 export function createAgentLibraryRepository(database: Database.Database) {
   const listTemplates = database.prepare<[string], Omit<AgentTemplate, 'installed'> & { installed: number }>(`
@@ -24,6 +24,12 @@ export function createAgentLibraryRepository(database: Database.Database) {
     FROM agents_library WHERE slug = ?
     ON CONFLICT(workspace_id, slug) DO NOTHING
   `)
+  const create = database.prepare<AgentDefinition & { workspaceId: string }>(`
+    INSERT INTO agents (workspace_id, slug, display_name, description, base_prompt, mode)
+    SELECT @workspaceId, @name, @displayName, @description, @basePrompt, @mode
+    WHERE NOT EXISTS (SELECT 1 FROM agents_library WHERE slug = @name)
+    ON CONFLICT(workspace_id, slug) DO NOTHING
+  `)
 
   return {
     listTemplates: (workspaceId: string): AgentTemplate[] =>
@@ -31,6 +37,7 @@ export function createAgentLibraryRepository(database: Database.Database) {
     listInstalled: (workspaceId: string) => listInstalled.all(workspaceId),
     findInstalled: (workspaceId: string, slug: string) => findInstalled.get(workspaceId, slug),
     install: (workspaceId: string, slug: string) => install.run(workspaceId, slug).changes === 1,
+    create: (workspaceId: string, definition: AgentDefinition) => create.run({ workspaceId, ...definition }).changes === 1,
     transaction: <T>(operation: () => T) => database.transaction(operation).immediate(),
   }
 }

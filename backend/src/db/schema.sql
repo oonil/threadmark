@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS agents_library (
 CREATE TABLE IF NOT EXISTS agents (
   workspace_id TEXT NOT NULL REFERENCES workspaces(id),
   slug TEXT NOT NULL,
-  library_slug TEXT NOT NULL REFERENCES agents_library(slug),
+  library_slug TEXT REFERENCES agents_library(slug),
   display_name TEXT NOT NULL,
   description TEXT NOT NULL,
   base_prompt TEXT NOT NULL CHECK (length(base_prompt) BETWEEN 1 AND 2000),
@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS agent_runs (
   agent TEXT NOT NULL,
   base_prompt TEXT,
   mode TEXT NOT NULL DEFAULT 'mock',
+  model TEXT,
+  context_json TEXT,
   status TEXT NOT NULL CHECK (status IN ('queued', 'working', 'completed', 'failed')),
   admitted INTEGER NOT NULL CHECK (admitted IN (0, 1)),
   client_hash TEXT NOT NULL,

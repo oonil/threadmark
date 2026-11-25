@@ -77,6 +77,16 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 
 ---
 
+## M4 follow-up: Agent Library and installable Mock
+
+**BE and FE in parallel** using the updated contract.
+
+- Seed an editable, shared `mock` definition in `agents_library`. A workspace explicitly installs a copy into `agents`. Snapshot the installed base prompt and mode for queued runs. Preserve existing Reader history and allow previously queued Reader runs to finish through mock execution.
+- Add the Agent Library, install action, and installed-agent sidebar, details, and picker. Verify installation scope, restart, and two real Sprite runs with the same workspace.
+- Follow separately with an OpenRouter-powered Reader template using the same prompt and thread context interface. Keep Mock available for verification.
+
+---
+
 ## M5: Share and polish (about 2 hours)
 **FE mostly, BE for small fixes.**
 - Implement the full link, Copy button, and QR code (`qrcode.react`) in the workspace feature's `share-page.tsx` for `/w/:key/share`.
@@ -97,7 +107,7 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 - Configure `SPRITES_API_TOKEN` via Fly secrets. Add OpenRouter connector configuration only when that adapter ships.
 
 **Done when**
-- [ ] The public Fly URL works end to end, including `@reader`, on desktop and phone.
+- [ ] The public Fly URL works end to end, including an installed agent run, on desktop and phone.
 - [ ] Data survives a redeploy.
 
 ---

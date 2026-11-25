@@ -11,6 +11,23 @@ export function migrateDatabase(database: Database.Database) {
     if (!columns.some(({ name }) => name === 'description')) {
       database.exec('ALTER TABLE channels ADD COLUMN description TEXT')
     }
+    const runColumns = database.prepare<[], { name: string }>('PRAGMA table_info(agent_runs)').all()
+    if (!runColumns.some(({ name }) => name === 'base_prompt')) {
+      database.exec('ALTER TABLE agent_runs ADD COLUMN base_prompt TEXT')
+    }
+    if (!runColumns.some(({ name }) => name === 'mode')) {
+      database.exec("ALTER TABLE agent_runs ADD COLUMN mode TEXT NOT NULL DEFAULT 'mock'")
+    }
+
+    if (database.pragma('user_version', { simple: true }) === 0) {
+      database.prepare(`
+        INSERT INTO agents_library (slug, display_name, description, base_prompt, mode)
+        VALUES ('mock', 'Mock', 'Test the Fly Sprite workflow with a deterministic thread reply.', ?, 'mock')
+        ON CONFLICT(slug) DO NOTHING
+      `).run('Return a deterministic mock reply using the supplied thread context. Do not fetch pages or call a model.')
+      database.pragma('user_version = 1')
+    }
+
     const missingDefaults = database.prepare<[string], { id: string }>(`
       SELECT id FROM workspaces AS w WHERE NOT EXISTS (
         SELECT 1 FROM channels WHERE workspace_id = w.id AND name = ?

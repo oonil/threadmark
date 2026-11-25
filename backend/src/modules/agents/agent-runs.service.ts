@@ -3,7 +3,7 @@ import { createId } from '../../shared/ids.js'
 import type { MessagesService } from '../messages/messages.service.js'
 import type { WorkspacesService } from '../workspaces/workspaces.service.js'
 import type { AgentRunsRepository, RunExecution } from './agent-runs.repository.js'
-import { listAgents, mentionedAgent } from './agents.registry.js'
+import type { AgentLibraryService } from './agent-library.service.js'
 import type { AgentRunner } from './agents.runner.js'
 
 const limitWindowMs = 10 * 60 * 1000
@@ -15,6 +15,7 @@ export function createAgentRunsService(
   repository: AgentRunsRepository,
   messages: MessagesService,
   workspaces: WorkspacesService,
+  library: AgentLibraryService,
   runner?: AgentRunner,
   signal?: AbortSignal,
 ) {
@@ -31,10 +32,10 @@ export function createAgentRunsService(
   async function execute(run: RunExecution, runAgent: AgentRunner) {
     try {
       const context = messages.context(run.channelId, run.threadId, run.triggerId, run.request)
-      const reply = await runAgent({ agent: run.agent, spriteName: run.spriteName, context }, signal)
+      const reply = await runAgent({ agent: run.agent, spriteName: run.spriteName, basePrompt: run.basePrompt, mode: run.mode, context }, signal)
       if (!signal?.aborted) finalize(run, 'completed', reply)
     } catch {
-      if (!signal?.aborted) finalize(run, 'failed', 'The Sprite run failed. Mention @reader again to retry.')
+      if (!signal?.aborted) finalize(run, 'failed', `The Sprite run failed. Mention @${run.agent} again to retry.`)
     } finally {
       schedule()
     }
@@ -58,17 +59,16 @@ export function createAgentRunsService(
   repository.transaction(() => {
     for (const run of repository.interrupted()) {
       if (repository.finish(run.id, 'failed')) {
-        messages.finishAgentReply(run.replyId, 'error', 'The app restarted during the Sprite run. Mention @reader again to retry.')
+        messages.finishAgentReply(run.replyId, 'error', 'The app restarted during the Sprite run. Mention the agent again to retry.')
       }
     }
   })
   schedule()
 
   return {
-    listAgents: () => listAgents(Boolean(runner)),
     notifications: repository.notifications,
     post(workspaceId: string, channelId: string, parentId: string | null, body: string, clientAddress: string) {
-      const agent = parentId ? mentionedAgent(body) : undefined
+      const agent = parentId ? library.mentioned(workspaceId, body) : undefined
       if (!agent) return { message: messages.create(channelId, parentId, body), agentReply: null }
       const response = repository.transaction(() => {
         const message = messages.create(channelId, parentId, body)
@@ -76,7 +76,9 @@ export function createAgentRunsService(
         const since = new Date(Date.now() - limitWindowMs).toISOString()
         let problem: string | undefined
         if (!runner) {
-          problem = 'Reader is unavailable. Set SPRITES_API_TOKEN in backend/.env and restart the backend.'
+          problem = 'The agent is unavailable. Set SPRITES_API_TOKEN in backend/.env and restart the backend.'
+        } else if (agent.mode !== 'mock') {
+          problem = 'This agent execution mode is unavailable.'
         } else if (repository.countWorkspace(workspaceId, since) >= workspaceLimit ||
             repository.countClient(clientHash, since) >= clientLimit) {
           problem = 'Too many agent runs. Try again in a few minutes.'
@@ -84,9 +86,10 @@ export function createAgentRunsService(
           problem = 'The workspace Sprite limit has been reached.'
         }
 
-        const agentReply = messages.createAgentReply(message, agent, problem)
+        const agentReply = messages.createAgentReply(message, agent.name, problem)
         repository.insert({
-          id: createId(), agent, workspaceId, triggerId: message.id, replyId: agentReply.id,
+          id: createId(), agent: agent.name, basePrompt: agent.basePrompt, mode: agent.mode,
+          workspaceId, triggerId: message.id, replyId: agentReply.id,
           status: problem ? 'failed' : 'queued', clientHash, createdAt: agentReply.createdAt,
         })
         return { message, agentReply }

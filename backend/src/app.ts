@@ -1,6 +1,9 @@
 import type Database from 'better-sqlite3'
 import { Hono } from 'hono'
 import { resolveWorkspace, type WorkspaceEnv } from './middleware/workspace.js'
+import { createAgentLibraryRepository } from './modules/agents/agent-library.repository.js'
+import { createAgentLibraryRoutes } from './modules/agents/agent-library.routes.js'
+import { createAgentLibraryService } from './modules/agents/agent-library.service.js'
 import { createAgentRunsRepository } from './modules/agents/agent-runs.repository.js'
 import { createAgentRunsRoutes } from './modules/agents/agent-runs.routes.js'
 import { createAgentRunsService } from './modules/agents/agent-runs.service.js'
@@ -28,8 +31,9 @@ export function createApp(database: Database.Database, options: {
   const channels = createChannelsService(createChannelsRepository(database))
   const workspaces = createWorkspacesService(createWorkspacesRepository(database), channels)
   const messages = createMessagesService(createMessagesRepository(database))
-  const runs = createAgentRunsService(createAgentRunsRepository(database), messages, workspaces, options.agentRunner, options.signal)
-  const workspaceController = createWorkspacesController(workspaces, channels, runs.listAgents)
+  const library = createAgentLibraryService(createAgentLibraryRepository(database), Boolean(options.agentRunner))
+  const runs = createAgentRunsService(createAgentRunsRepository(database), messages, workspaces, library, options.agentRunner, options.signal)
+  const workspaceController = createWorkspacesController(workspaces, channels, library.installed)
 
   const workspace = new Hono<WorkspaceEnv>()
     .use('*', resolveWorkspace(workspaces))
@@ -37,6 +41,7 @@ export function createApp(database: Database.Database, options: {
     .route('/', createChannelsRoutes(createChannelsController(channels)))
     .route('/', createMessagesRoutes(createMessagesController(messages, runs, options.trustFlyProxy ?? false), channels))
     .route('/', createAgentRunsRoutes(runs))
+    .route('/', createAgentLibraryRoutes(library))
 
   return new Hono()
     .onError(handleError)

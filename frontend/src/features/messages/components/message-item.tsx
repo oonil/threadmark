@@ -22,7 +22,7 @@ export function MessageItem({ message, threadLink, group = false, agents = [] }:
 
   if (message.author.startsWith('agent:')) {
     const name = message.author.slice(6)
-    return <AgentMessage name={name} time={time} state={message.status} body={message.body}
+    return <AgentMessage name={agents.find((agent) => agent.name === name)?.displayName ?? name} time={time} state={message.status} body={message.body}
       runStatus={message.runStatus} runMode={message.runMode} />
   }
 

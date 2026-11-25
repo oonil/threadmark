@@ -1,5 +1,5 @@
 import { createBrowserRouter } from 'react-router'
-import { AgentPage } from '@/features/agents'
+import { AgentLibraryPage, AgentPage } from '@/features/agents'
 import { ChannelPage } from '@/features/channels'
 import { NotificationsPage } from '@/features/notifications'
 import { JoinPage, LandingPage, SharePage, WorkspaceHome, WorkspaceLayout } from '@/features/workspace'
@@ -22,6 +22,7 @@ export const router = createBrowserRouter([
       { path: 'c/:channelId/t/:messageId', element: <ChannelPage /> },
       { path: 'share', element: <SharePage /> },
       { path: 'notifications', element: <NotificationsPage /> },
+      { path: 'agents-library', element: <AgentLibraryPage /> },
       { path: 'agents/:agentName', element: <AgentPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

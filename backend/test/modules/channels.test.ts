@@ -19,7 +19,7 @@ test('validates unique channel names and lists channels in creation order', asyn
   expect((await post('/api/w/unknown/channels', { name: 'Notes!' })).status).toBe(404)
   const info = await app.request(workspace)
   expect(await info.json()).toMatchObject({
-    agents: [{ name: 'reader', available: false }],
+    agents: [],
     channels: [
       { name: 'unsorted', description: defaultChannelDescription },
       { id, name: 'notes', description: 'Links to read later' },

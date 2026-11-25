@@ -3,12 +3,8 @@ import { Link } from 'react-router'
 import { brand } from '@/app/brand'
 import { AgentMessage } from '@/features/agents'
 import { ComposerField } from '@/features/messages'
-import { sampleAgentReply } from '@/features/workspace'
+import { sampleAgentReply, sampleAgents } from '@/features/workspace'
 
-const previewAgents = [
-  { name: 'reader', description: 'Summarizes a saved link or note' },
-  { name: 'organizer', description: 'Groups reading notes into topics' },
-]
 
 export function PreviewPage() {
   const [lastDraft, setLastDraft] = useState('')
@@ -22,7 +18,7 @@ export function PreviewPage() {
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         <section aria-label="Pending sample" className="rounded-lg border p-3">
           <h2 className="mb-2 px-2 text-sm font-semibold">Pending</h2>
-          <AgentMessage name="reader" state="pending" />
+          <AgentMessage name="Mock" state="pending" runMode="mock" runStatus="working" />
         </section>
         <section aria-label="Completed sample" className="rounded-lg border p-3">
           <h2 className="mb-2 px-2 text-sm font-semibold">Done</h2>
@@ -30,13 +26,13 @@ export function PreviewPage() {
         </section>
         <section aria-label="Error sample" className="rounded-lg border p-3">
           <h2 className="mb-2 px-2 text-sm font-semibold">Error</h2>
-          <AgentMessage name="reader" state="error" body="Couldn’t read this link. Check the URL and try again." />
+          <AgentMessage name="Mock" state="error" runMode="mock" runStatus="failed" body="The Sprite run failed. Mention @mock again to retry." />
         </section>
       </div>
       <section className="mt-6 max-w-lg rounded-lg border p-3">
         <h2 className="px-3 text-sm font-semibold">Try a mention</h2>
         <p className="mt-1 px-3 text-xs text-muted-foreground">Type @ or open the agent list. Messages here stay in this preview.</p>
-        <ComposerField channelName="preview" agents={previewAgents} onSend={(body, clear) => { setLastDraft(body); clear() }} />
+        <ComposerField channelName="preview" agents={sampleAgents} onSend={(body, clear) => { setLastDraft(body); clear() }} />
         {lastDraft && <p role="status" className="px-3 text-sm wrap-anywhere">Preview draft: {lastDraft}</p>}
       </section>
     </main>

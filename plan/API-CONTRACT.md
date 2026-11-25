@@ -17,7 +17,7 @@ type Message = {
   id: string;
   channelId: string;
   parentId: string | null;      // null = top-level, otherwise the id of the thread root
-  author: "you" | `agent:${string}`;   // e.g. "agent:reader"
+  author: "you" | `agent:${string}`;   // e.g. "agent:mock"
   body: string;
   status: "done" | "pending" | "error";  // "pending"/"error" only for agent messages
   createdAt: string;
@@ -27,7 +27,8 @@ type Message = {
 };
 
 type Channel = { id: string; name: string; description: string | null; createdAt: string };
-type AgentInfo = { name: string; description: string; available?: boolean };
+type AgentInfo = { name: string; displayName: string; description: string; available?: boolean };
+type AgentTemplate = { name: string; displayName: string; description: string; installed: boolean };
 ```
 
 ## Endpoints
@@ -41,7 +42,15 @@ Creates a workspace with a built-in `unsorted` channel with a fixed name and des
 
 ### GET /api/w/:key
 `200 { "channels": Channel[], "agents": AgentInfo[] }`
-The `unsorted` channel appears first. Other channels are ordered by createdAt ascending. 404 for an unknown key. The Reader entry has `available: false` when the Sprites runner is unavailable.
+The `unsorted` channel appears first. Other channels are ordered by createdAt ascending. 404 for an unknown key. `agents` contains installed agents only. `name` is the stable mention slug. Installed agents have `available: false` when the Sprites runner is unavailable.
+
+### GET /api/w/:key/agents-library
+
+`200 { "agents": AgentTemplate[] }`. Lists templates and whether each is installed in this workspace. Prompts stay server-side.
+
+### POST /api/w/:key/agents-library/:name/install
+
+Installs a copy of the selected template in this workspace. Body: none. Returns `201 AgentInfo` on first install and `200 AgentInfo` on a repeat. Unknown templates return 404 `NOT_FOUND`.
 
 ### POST /api/w/:key/channels
 Body: `{ "name": string, "description"?: string }`. Name is 1 to 40 chars, trimmed, lowercase letters/digits/dashes only, and unique within the workspace. Description is trimmed and limited to 200 chars. Omitted or blank descriptions are returned as `null`.
@@ -61,14 +70,14 @@ Query: `parentId` (optional). Both message endpoints return 404 `NOT_FOUND` if t
 ### POST /api/w/:key/channels/:channelId/messages
 Body: `{ "body": string, "parentId"?: string }` (body 1 to 8000 chars).
 `201 { "message": Message, "agentReply": Message | null }`
-- Without Sprites configuration, an explicit `@reader` in a thread reply saves the user message and returns an agent reply with a setup error and a failed run. No Sprite is allocated.
+- Without Sprites configuration, an explicit mention of an installed agent in a thread reply saves the user message and returns an agent reply with a setup error and a failed run. No Sprite is allocated.
 
 ### Agent runs (M4)
 
-- When Sprites are configured, an explicit, case-insensitive `@reader` in a thread reply triggers a mock Reader run inside a real private Fly Sprite. Unknown mentions and top-level messages are saved as text.
+- When Sprites are configured, an explicit, case-insensitive `@mock` in a thread reply triggers an installed Mock run inside a real private Fly Sprite. Unknown mentions and top-level messages are saved as text.
 - The user message, agent reply, and queued run are saved atomically. `agentReply` uses the same thread root as the user reply. A rate limit or Sprite cap preserves the user message and creates a failed run and an error reply.
 - `runStatus` is `queued` or `working` while the agent message is pending, `completed` when it is done, or `failed` on error. Agent replies from M4 carry `runMode: "mock"`. Clients poll every 2 seconds while a displayed run is active.
-- Workspace `agents` always includes the built-in Reader for mention rendering. Custom agents, fetching pages and the OpenRouter connector are deferred.
+- A workspace starts with no installed agents. Resolve the first installed mention in a thread reply. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. OpenRouter and fetching pages are deferred.
 
 ### GET /api/w/:key/notifications
 
@@ -96,6 +105,7 @@ type AgentRun = {
 | `/w/:key/c/:channelId` | Channel: message list, composer, thread panel |
 | `/w/:key/c/:channelId/t/:messageId` | Same, with a thread open |
 | `/w/:key/notifications` | Agent run history with links to threads |
+| `/w/:key/agents-library` | Browse and install agent templates |
 | `/w/:key/agents/:agentName` | Agent details, availability, and invocation instructions |
 | `/w/:key/share` | Share link, copy button, QR code |
 | anything else or bad key | Not found page with a link to `/` |

@@ -7,11 +7,11 @@ import type { WorkspacesService } from './workspaces.service.js'
 export function createWorkspacesController(
   workspaces: WorkspacesService,
   channels: ChannelsService,
-  listAgents: () => AgentInfo[],
+  listAgents: (workspaceId: string) => AgentInfo[],
 ) {
   return {
     create: (context: Context) => context.json(workspaces.create(), 201),
     get: (context: Context<WorkspaceEnv>) =>
-      context.json({ channels: channels.list(context.get('workspaceId')), agents: listAgents() }),
+      context.json({ channels: channels.list(context.get('workspaceId')), agents: listAgents(context.get('workspaceId')) }),
   }
 }

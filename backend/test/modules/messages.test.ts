@@ -15,10 +15,11 @@ test('workspace API scopes channels and stores flat thread replies', async () =>
   const first = await create(messages, { body: 'A link https://example.com' })
   const second = await create(messages, { body: 'Second note' })
   const rootId = first.message.id
-  const reply = await create(messages, { body: '@reader follow-up', parentId: rootId })
+  await create(`${workspace}/agents-library/mock/install`)
+  const reply = await create(messages, { body: '@mock follow-up', parentId: rootId })
   expect(reply).toMatchObject({
     agentReply: { body: expect.stringContaining('SPRITES_API_TOKEN'), status: 'error', runStatus: 'failed' },
-    message: { parentId: rootId, body: '@reader follow-up', replyCount: 0 },
+    message: { parentId: rootId, body: '@mock follow-up', replyCount: 0 },
   })
   expect((await post(messages, { body: 'Nested', parentId: reply.message.id })).status).toBe(400)
   expect((await post(`${channels}/${otherChannel}/messages`, {
@@ -33,5 +34,5 @@ test('workspace API scopes channels and stores flat thread replies', async () =>
   const thread = await app.request(`${messages}?parentId=${rootId}`)
   expect(await thread.json()).toEqual({ messages: [reply.message, reply.agentReply] })
   const notifications = await app.request(`${workspace}/notifications`)
-  expect(await notifications.json()).toMatchObject({ runs: [{ agent: 'reader', status: 'failed', threadId: rootId }] })
+  expect(await notifications.json()).toMatchObject({ runs: [{ agent: 'mock', status: 'failed', threadId: rootId }] })
 })

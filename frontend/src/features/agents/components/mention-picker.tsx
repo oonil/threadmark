@@ -30,14 +30,14 @@ export function MentionPicker({ agents, open, active, onListRef, onKeys, onActiv
           }}>
           {agents.length === 0 && <p className="px-2 py-1 text-xs text-muted-foreground">No matching agents.</p>}
           <CommandList label="Agents" ref={onListRef}>
-            {agents.map(({ name, description, available }) => (
+            {agents.map(({ name, displayName, description, available }) => (
               <CommandItem value={name} key={name} className="min-h-11 rounded-md hover:bg-muted"
                 onPointerDown={(event) => event.preventDefault()} onSelect={() => onChoose(name)}>
                 <span className="grid size-7 shrink-0 place-items-center rounded-md bg-accent text-accent-foreground">
                   <Bot aria-hidden className="size-4" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate font-medium">{name}</span>
+                  <span className="block truncate font-medium">{displayName} <span className="text-xs text-muted-foreground">@{name}</span></span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {available === false ? 'Unavailable until Sprites is configured' : description}
                   </span>

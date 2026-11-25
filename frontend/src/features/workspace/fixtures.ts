@@ -1,23 +1,24 @@
 import type { AgentMessageProps } from '@/features/agents'
 import type { AgentInfo, Message } from '@/types/contract'
 
-export const sampleAgents: AgentInfo[] = [{ name: 'reader', description: 'Summarizes a saved link or note' }]
+export const sampleAgents: AgentInfo[] = [{ name: 'mock', displayName: 'Mock', description: 'Tests the Sprite workflow with sample output' }]
 
 export const sampleLink: Message = {
   id: 'sample-link',
   channelId: 'sample-channel',
   parentId: null,
   author: 'you',
-  body: 'Can @reader pull out the main ideas? https://example.com/reading/keeping-useful-notes',
+  body: '@mock test this thread with the saved link https://example.com/reading/keeping-useful-notes',
   status: 'done',
   createdAt: '2026-11-24T10:27:00Z',
   replyCount: 1,
 }
 
 export const sampleAgentReply: AgentMessageProps = {
-  name: 'reader',
+  name: 'Mock',
+  runMode: 'mock',
+  runStatus: 'completed',
   state: 'done',
   time: '3:58 PM',
-  body: 'The key idea is to keep **one useful takeaway** with each saved link. A short note makes it easier to find later, even when the title is vague.',
-  meta: { sprite: 'sample-sprite', model: 'glm-5.3', durationMs: 3800 },
+  body: '**Mock run complete.** I received the thread and your request. This sample verifies the Sprite workflow.',
 }

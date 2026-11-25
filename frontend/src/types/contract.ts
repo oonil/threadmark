@@ -26,5 +26,6 @@ export type AgentRun = {
 
 export type Channel = { id: string; name: string; description: string | null; createdAt: string }
 export type ChannelInput = { name: string; description?: string }
-export type AgentInfo = { name: string; description: string; available?: boolean }
+export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean }
+export type AgentTemplate = { name: string; displayName: string; description: string; installed: boolean }
 export type Workspace = { channels: Channel[]; agents: AgentInfo[] }

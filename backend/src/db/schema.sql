@@ -26,12 +26,33 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE INDEX IF NOT EXISTS messages_by_thread ON messages (channel_id, parent_id, created_at);
 
+CREATE TABLE IF NOT EXISTS agents_library (
+  slug TEXT PRIMARY KEY NOT NULL CHECK (length(slug) BETWEEN 1 AND 40 AND slug NOT GLOB '*[^a-z0-9-]*'),
+  display_name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  base_prompt TEXT NOT NULL CHECK (length(base_prompt) BETWEEN 1 AND 2000),
+  mode TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS agents (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+  slug TEXT NOT NULL,
+  library_slug TEXT NOT NULL REFERENCES agents_library(slug),
+  display_name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  base_prompt TEXT NOT NULL CHECK (length(base_prompt) BETWEEN 1 AND 2000),
+  mode TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, slug)
+);
+
 CREATE TABLE IF NOT EXISTS agent_runs (
   id TEXT PRIMARY KEY NOT NULL,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id),
   trigger_message_id TEXT NOT NULL UNIQUE REFERENCES messages(id),
   reply_message_id TEXT NOT NULL UNIQUE REFERENCES messages(id),
   agent TEXT NOT NULL,
+  base_prompt TEXT,
+  mode TEXT NOT NULL DEFAULT 'mock',
   status TEXT NOT NULL CHECK (status IN ('queued', 'working', 'completed', 'failed')),
   admitted INTEGER NOT NULL CHECK (admitted IN (0, 1)),
   client_hash TEXT NOT NULL,

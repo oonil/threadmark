@@ -2,6 +2,7 @@ import { setTimeout } from 'node:timers/promises'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { createApp } from '../../src/app.js'
 import { openDatabase } from '../../src/db/client.js'
+import { migrateDatabase } from '../../src/db/migrate.js'
 import type { AgentRunner } from '../../src/modules/agents/agents.runner.js'
 import { createSpriteRunner } from '../../src/sprites/sprite-runner.js'
 
@@ -20,6 +21,7 @@ function setup() {
     return {
       stop: () => controller.abort(),
       get: async (path: string) => (await app.request(path)).json(),
+      install: (base: string, name: string) => app.request(`${base}/agents-library/${name}/install`, { method: 'POST' }),
       post: async (path: string, body?: object, address?: string) => {
         const headers = new Headers({ 'Content-Type': 'application/json' })
         if (address) headers.set('Fly-Client-IP', address)
@@ -29,22 +31,23 @@ function setup() {
       },
     }
   }
-  return { boot }
+  return { boot, database }
 }
 
 type App = ReturnType<ReturnType<typeof setup>['boot']>
 
-async function createThread(app: App) {
+async function createThread(app: App, install = true) {
   const { key } = await app.post('/api/workspaces')
   const base = `/api/w/${key}`
   const { channels } = await app.get(base)
+  if (install) expect((await app.install(base, 'mock')).status).toBe(201)
   const messages = `${base}/channels/${channels[0].id}/messages`
   const { message } = await app.post(messages, { body: 'Saved thread root' })
   return { base, messages, channelId: channels[0].id, rootId: message.id as string }
 }
 
 test('runs thread mentions FIFO on the same workspace Sprite and scopes notifications', async () => {
-  const { boot } = setup()
+  const { boot, database } = setup()
   const releases: Array<() => void> = []
   const execute = vi.fn(async (_name: string, _payload: string) => {
     await new Promise<void>((resolve) => releases.push(resolve))
@@ -52,12 +55,13 @@ test('runs thread mentions FIFO on the same workspace Sprite and scopes notifica
   })
   const app = boot(createSpriteRunner({ execute }))
   const { base, messages, channelId, rootId } = await createThread(app)
-  expect((await app.get(base)).agents).toEqual([expect.objectContaining({ name: 'reader' })])
-  expect((await app.post(messages, { body: '@reader top-level' })).agentReply).toBeNull()
-  expect((await app.post(messages, { body: 'name@reader and @reader-extra', parentId: rootId })).agentReply).toBeNull()
+  expect((await app.get(base)).agents).toEqual([expect.objectContaining({ name: 'mock' })])
+  expect((await app.post(messages, { body: '@mock top-level' })).agentReply).toBeNull()
+  expect((await app.post(messages, { body: 'name@mock and @mock-extra', parentId: rootId })).agentReply).toBeNull()
 
-  const first = await app.post(messages, { body: '@READER summarize', parentId: rootId })
-  const second = await app.post(messages, { body: '@reader again', parentId: rootId })
+  const first = await app.post(messages, { body: '@MOCK summarize', parentId: rootId })
+  const second = await app.post(messages, { body: '@mock again', parentId: rootId })
+  database.prepare("UPDATE agents SET base_prompt = ? WHERE slug = 'mock'").run('Updated prompt for future jobs')
   expect(first.agentReply).toMatchObject({ status: 'pending', runStatus: 'queued', runMode: 'mock' })
   const notifications = () => app.get(`${base}/notifications`)
   await vi.waitFor(async () => {
@@ -66,7 +70,7 @@ test('runs thread mentions FIFO on the same workspace Sprite and scopes notifica
   })
   const current = await app.get(`${messages}?parentId=${rootId}`)
   expect(current.messages).toContainEqual(expect.objectContaining({ id: first.agentReply.id, runStatus: 'working' }))
-  expect((await notifications()).runs[0]).toMatchObject({ agent: 'reader', mode: 'mock', channelId, channelName: 'unsorted', threadId: rootId })
+  expect((await notifications()).runs[0]).toMatchObject({ agent: 'mock', mode: 'mock', channelId, channelName: 'unsorted', threadId: rootId })
   const other = await createThread(app)
   expect((await app.get(`${other.base}/notifications`)).runs).toEqual([])
 
@@ -76,8 +80,8 @@ test('runs thread mentions FIFO on the same workspace Sprite and scopes notifica
   expect(execute.mock.calls[1][0]).toBe(execute.mock.calls[0][0])
   const payload = JSON.parse(execute.mock.calls[1][1])
   expect(payload).toMatchObject({
-    agent: 'reader',
-    context: { root: 'Saved thread root', recent: ['name@reader and @reader-extra', '@READER summarize'], request: '@reader again' },
+    agent: 'mock', mode: 'mock', basePrompt: expect.stringContaining('deterministic mock reply'),
+    context: { root: 'Saved thread root', recent: ['name@mock and @mock-extra', '@MOCK summarize'], request: '@mock again' },
   })
   releases[1]()
   await vi.waitFor(async () => {
@@ -91,13 +95,14 @@ test('runs thread mentions FIFO on the same workspace Sprite and scopes notifica
 })
 
 test('recovers queued work after restart and does not rerun an interrupted job', async () => {
-  const { boot } = setup()
+  const { boot, database } = setup()
   let release!: (result: string) => void
   const interrupted = boot(() => new Promise((resolve) => { release = resolve }))
   const { base, messages, rootId } = await createThread(interrupted)
-  const first = await interrupted.post(messages, { body: '@reader interrupted', parentId: rootId })
+  const first = await interrupted.post(messages, { body: '@mock interrupted', parentId: rootId })
   await vi.waitFor(() => expect(release).toBeDefined())
-  await interrupted.post(messages, { body: '@reader queued', parentId: rootId })
+  await interrupted.post(messages, { body: '@mock queued', parentId: rootId })
+  database.exec("UPDATE agent_runs SET agent = 'reader', base_prompt = NULL WHERE status = 'queued'")
   interrupted.stop()
   release('Old result that must be ignored')
   const runner = vi.fn(async () => { throw new Error('Secret from upstream must not be exposed') })
@@ -108,7 +113,8 @@ test('recovers queued work after restart and does not rerun an interrupted job',
   })
   expect(runner).toHaveBeenCalledTimes(1)
   expect(runner.mock.calls).toEqual([[expect.objectContaining({
-    context: expect.objectContaining({ request: '@reader queued' }),
+    agent: 'reader', mode: 'mock', basePrompt: expect.any(String),
+    context: expect.objectContaining({ request: '@mock queued' }),
   }), expect.any(AbortSignal)]])
   const { messages: thread } = await restarted.get(`${messages}?parentId=${rootId}`)
   expect(thread).toContainEqual(expect.objectContaining({
@@ -126,13 +132,13 @@ test('applies workspace, client, and Sprite limits while saving user messages', 
   const first = await createThread(app)
   const second = await createThread(app)
   const post = (thread: typeof first, address = '203.0.113.8') => app.post(
-    thread.messages, { body: '@reader summarize', parentId: thread.rootId }, address,
+    thread.messages, { body: '@mock summarize', parentId: thread.rootId }, address,
   )
   for (const thread of [first, second]) {
     for (let index = 0; index < 10; index++) expect((await post(thread)).agentReply.runStatus).toBe('queued')
   }
   expect(await post(first, '203.0.113.9')).toMatchObject({
-    message: { author: 'you', body: '@reader summarize' },
+    message: { author: 'you', body: '@mock summarize' },
     agentReply: { status: 'error', runStatus: 'failed', body: expect.stringContaining('Too many') },
   })
   const third = await createThread(app)
@@ -143,4 +149,41 @@ test('applies workspace, client, and Sprite limits while saving user messages', 
   }
   const capped = await post(await createThread(app), '203.0.113.9')
   expect(capped.agentReply).toMatchObject({ runStatus: 'failed', body: expect.stringContaining('Sprite limit') })
+})
+
+
+test('installs independent workspace copies and keeps prompts private', async () => {
+  const { boot, database } = setup()
+  const app = boot()
+  const first = await createThread(app, false)
+  const second = await createThread(app, false)
+  const library = `${first.base}/agents-library`
+  expect((await app.get(first.base)).agents).toEqual([])
+  expect((await app.get(library)).agents).toEqual([
+    { name: 'mock', displayName: 'Mock', description: expect.any(String), installed: false },
+  ])
+  expect((await app.post(first.messages, { body: '@mock uninstalled', parentId: first.rootId })).agentReply).toBeNull()
+  expect((await app.install(first.base, 'unknown')).status).toBe(404)
+  const created = await app.install(first.base, 'mock')
+  expect(created.status).toBe(201)
+  expect(await created.json()).toEqual({
+    name: 'mock', displayName: 'Mock', description: expect.any(String), available: false,
+  })
+
+  database.prepare("UPDATE agents_library SET display_name = ?, base_prompt = ? WHERE slug = 'mock'")
+    .run('Updated mock', 'New library instructions')
+  migrateDatabase(database)
+  const repeated = await app.install(first.base, 'mock')
+  expect(repeated.status).toBe(200)
+  expect((await repeated.json()).displayName).toBe('Mock')
+  expect((await app.get(library)).agents).toEqual([
+    { name: 'mock', displayName: 'Updated mock', description: expect.any(String), installed: true },
+  ])
+  expect((await app.get(second.base)).agents).toEqual([])
+  expect((await app.get(`${second.base}/agents-library`)).agents[0].installed).toBe(false)
+  const other = await app.install(second.base, 'mock')
+  expect((await other.json()).displayName).toBe('Updated mock')
+  expect(database.prepare('SELECT base_prompt FROM agents ORDER BY rowid').pluck().all()).toEqual([
+    expect.stringContaining('deterministic mock reply'), 'New library instructions',
+  ])
 })

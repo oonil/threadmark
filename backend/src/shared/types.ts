@@ -15,7 +15,7 @@ export type Message = {
   replyCount: number
 }
 
-export type AgentInfo = { name: string; description: string; available?: boolean }
+export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean }
 
 export type AgentRun = {
   id: string
@@ -27,3 +27,5 @@ export type AgentRun = {
   threadId: string
   createdAt: string
 }
+
+export type AgentTemplate = { name: string; displayName: string; description: string; installed: boolean }

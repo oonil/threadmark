@@ -85,8 +85,8 @@ export function createFlySpriteTransport(token: string): SpriteTransport {
 }
 
 export function createSpriteRunner(transport: SpriteTransport): AgentRunner {
-  return async ({ spriteName, agent, context }, signal) => {
-    const result = await transport.execute(spriteName, JSON.stringify({ agent, context }), signal)
+  return async ({ spriteName, agent, basePrompt, mode, context }, signal) => {
+    const result = await transport.execute(spriteName, JSON.stringify({ agent, basePrompt, mode, context }), signal)
     return resultSchema.parse(JSON.parse(result)).reply
   }
 }

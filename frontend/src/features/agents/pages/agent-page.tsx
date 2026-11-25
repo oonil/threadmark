@@ -22,7 +22,7 @@ export function AgentPage() {
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="text-xl font-semibold">@{agent.name}</h1>
+              <h1 className="text-xl font-semibold">{agent.displayName}</h1>
               <Badge variant="outline">{agent.available === false ? 'Unavailable' : 'Available'}</Badge>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{agent.description}</p>
@@ -32,17 +32,17 @@ export function AgentPage() {
         <section className="space-y-2">
           <h2 className="font-semibold">How to use it</h2>
           <p>Open a message’s thread and mention <MentionChip name={agent.name} /> in your reply.</p>
-          <p className="break-words rounded-md bg-muted px-3 py-2 text-sm">{'@' + agent.name} summarize this</p>
+          <p className="break-words rounded-md bg-muted px-3 py-2 text-sm">{'@' + agent.name} test this thread</p>
           <p className="text-sm text-muted-foreground">Follow its progress in the thread or in Notifications.</p>
         </section>
 
-        {agent.name === 'reader' && <section className="space-y-2">
-          <h2 className="font-semibold">What Reader does</h2>
+        {agent.name === 'mock' && <section className="space-y-2">
+          <h2 className="font-semibold">What Mock does</h2>
           <p className="text-sm text-muted-foreground">
-            Reader uses the opening message, recent human replies, and your request to generate a mock response on a private Fly Sprite.
+            Mock uses the opening message, recent human replies, and your request to generate a mock response on a private Fly Sprite.
             It uses the text you provide. Link fetching and model calls are planned for a later release.
           </p>
-          {agent.available === false && <p className="text-sm text-muted-foreground">Reader needs a configured Fly Sprites token before it can run.</p>}
+          {agent.available === false && <p className="text-sm text-muted-foreground">Mock needs a configured Fly Sprites token before it can run.</p>}
         </section>}
       </div>
     </main>

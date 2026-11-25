@@ -7,6 +7,8 @@ type StoredRun = {
   triggerId: string
   replyId: string
   agent: string
+  basePrompt: string
+  mode: string
   status: RunStatus
   clientHash: string
   createdAt: string
@@ -18,6 +20,8 @@ type Execution = {
   triggerId: string
   replyId: string
   agent: string
+  basePrompt: string
+  mode: string
   spriteName: string
   channelId: string
   threadId: string
@@ -27,9 +31,9 @@ type Execution = {
 export function createAgentRunsRepository(database: Database.Database) {
   const insert = database.prepare<StoredRun>(`
     INSERT INTO agent_runs (id, workspace_id, trigger_message_id, reply_message_id, agent,
-      status, admitted, client_hash, created_at)
+      status, admitted, client_hash, created_at, base_prompt, mode)
     VALUES (@id, @workspaceId, @triggerId, @replyId, @agent, @status,
-      CASE @status WHEN 'queued' THEN 1 ELSE 0 END, @clientHash, @createdAt)
+      CASE @status WHEN 'queued' THEN 1 ELSE 0 END, @clientHash, @createdAt, @basePrompt, @mode)
   `)
   const countWorkspace = database.prepare<[string, string], { count: number }>(`
     SELECT COUNT(*) AS count FROM agent_runs WHERE workspace_id = ? AND created_at > ? AND admitted = 1
@@ -39,7 +43,7 @@ export function createAgentRunsRepository(database: Database.Database) {
   `)
   const notifications = database.prepare<[string], AgentRun>(`
     WITH workspace_runs AS (
-      SELECT r.id, r.agent, 'mock' AS mode, r.status, c.id AS channelId, c.name AS channelName,
+      SELECT r.id, r.agent, r.mode, r.status, c.id AS channelId, c.name AS channelName,
         m.parent_id AS threadId, r.created_at AS createdAt, r.rowid AS sequence
       FROM agent_runs AS r
       JOIN messages AS m ON m.id = r.trigger_message_id
@@ -56,7 +60,8 @@ export function createAgentRunsRepository(database: Database.Database) {
   `)
   const next = database.prepare<[], Execution>(`
     SELECT r.id, r.workspace_id AS workspaceId, r.trigger_message_id AS triggerId,
-      r.reply_message_id AS replyId, r.agent, w.sprite_name AS spriteName, m.channel_id AS channelId,
+      r.reply_message_id AS replyId, r.agent, COALESCE(r.base_prompt, 'Return a deterministic mock thread reply.') AS basePrompt,
+      r.mode, w.sprite_name AS spriteName, m.channel_id AS channelId,
       m.parent_id AS threadId, m.body AS request
     FROM agent_runs AS r
     JOIN workspaces AS w ON w.id = r.workspace_id

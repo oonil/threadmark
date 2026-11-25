@@ -1,6 +1,6 @@
 # Project rules (Threadmark, Hacksgiving MVP)
 
-A Slack-like single-user workspace. Save links and notes in channels, `@mention` an agent (for example `@reader`) and its reply is saved in the thread. Agents run on Fly Sprites. M4 uses a mock worker, with the OpenRouter connector planned later.
+A Slack-like single-user workspace. Save links and notes in channels, `@mention` an installed agent (for example `@mock`) and its reply is saved in the thread. Agents run on Fly Sprites. M4 uses a mock worker, with the OpenRouter connector planned later.
 
 Read first: `plan/SPEC.md`, `plan/API-CONTRACT.md`, `plan/MILESTONES.md`.
 

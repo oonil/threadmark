@@ -26,7 +26,7 @@ export function WorkspaceAgents({ workspaceKey, agents, onSelect }: {
                 className={({ isActive }) => cn('flex min-h-8 w-full items-center gap-2 rounded-md px-3 text-sm max-md:min-h-11',
                   isActive ? 'bg-sidebar-primary font-medium text-sidebar-primary-foreground' : 'hover:bg-sidebar-accent hover:text-white')}>
                 <span className="grid size-5 shrink-0 place-items-center rounded bg-white/10"><Bot aria-hidden className="size-3" /></span>
-                {agent.name}
+                {agent.displayName}
                 {agent.available === false && <span className="ml-auto text-xs opacity-80">Unavailable</span>}
               </NavLink>
             </li>)}

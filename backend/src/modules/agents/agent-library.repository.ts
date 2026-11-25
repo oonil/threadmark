@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3'
 import type { AgentInfo, AgentTemplate } from '../../shared/types.js'
 
-export type AgentDefinition = Omit<AgentInfo, 'available' | 'mode'> & { basePrompt: string; mode: string }
+export type AgentDefinition = Omit<AgentInfo, 'available' | 'mode' | 'settings'> & { basePrompt: string; mode: string; settingsJson: string | null }
 
 export function createAgentLibraryRepository(database: Database.Database) {
   const listTemplates = database.prepare<[string], Omit<AgentTemplate, 'installed'> & { installed: number }>(`
@@ -11,11 +11,11 @@ export function createAgentLibraryRepository(database: Database.Database) {
     ORDER BY l.display_name, l.slug
   `)
   const listInstalled = database.prepare<[string], AgentDefinition>(`
-    SELECT slug AS name, display_name AS displayName, description, base_prompt AS basePrompt, mode
+    SELECT slug AS name, display_name AS displayName, description, base_prompt AS basePrompt, mode, settings_json AS settingsJson
     FROM agents WHERE workspace_id = ? ORDER BY display_name, slug
   `)
   const findInstalled = database.prepare<[string, string], AgentDefinition>(`
-    SELECT slug AS name, display_name AS displayName, description, base_prompt AS basePrompt, mode
+    SELECT slug AS name, display_name AS displayName, description, base_prompt AS basePrompt, mode, settings_json AS settingsJson
     FROM agents WHERE workspace_id = ? AND slug = ?
   `)
   const install = database.prepare<[string, string]>(`
@@ -25,8 +25,8 @@ export function createAgentLibraryRepository(database: Database.Database) {
     ON CONFLICT(workspace_id, slug) DO NOTHING
   `)
   const create = database.prepare<AgentDefinition & { workspaceId: string }>(`
-    INSERT INTO agents (workspace_id, slug, display_name, description, base_prompt, mode)
-    SELECT @workspaceId, @name, @displayName, @description, @basePrompt, @mode
+    INSERT INTO agents (workspace_id, slug, display_name, description, base_prompt, mode, settings_json)
+    SELECT @workspaceId, @name, @displayName, @description, @basePrompt, @mode, @settingsJson
     WHERE NOT EXISTS (SELECT 1 FROM agents_library WHERE slug = @name)
     ON CONFLICT(workspace_id, slug) DO NOTHING
   `)

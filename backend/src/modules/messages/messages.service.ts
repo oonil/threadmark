@@ -33,7 +33,7 @@ export function createMessagesService(repository: ReturnType<typeof createMessag
     },
     createAgentReply(source: Message, agent: string, mode: AgentMode, error?: string): Message {
       const message: Message = {
-        id: createId(), channelId: source.channelId, parentId: source.parentId,
+        id: createId(), channelId: source.channelId, parentId: source.parentId ?? source.id,
         author: `agent:${agent}`, body: error ?? '', status: error ? 'error' : 'pending',
         createdAt: new Date().toISOString(), replyCount: 0,
         runStatus: error ? 'failed' : 'queued', runMode: mode,

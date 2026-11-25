@@ -25,7 +25,14 @@ export type Message = {
   replyCount: number
 }
 
-export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean; mode?: AgentMode }
+export type AgentSettings = {
+  answerMode: 'strict' | 'open'
+  maxOutputTokens: number
+  maxReplyWords: number | null
+  temperature: number | null
+}
+
+export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean; mode?: AgentMode; settings?: AgentSettings }
 
 export type AgentRun = {
   id: string

@@ -29,7 +29,8 @@ type Message = {
 };
 
 type Channel = { id: string; name: string; description: string | null; createdAt: string };
-type AgentInfo = { name: string; displayName: string; description: string; available?: boolean; mode?: "mock" | "pi" };
+type AgentSettings = { answerMode: "strict" | "open"; maxOutputTokens: number; maxReplyWords: number | null; temperature: number | null };
+type AgentInfo = { name: string; displayName: string; description: string; available?: boolean; mode?: "mock" | "pi"; settings?: AgentSettings };
 type AgentTemplate = { name: string; displayName: string; description: string; installed: boolean };
 ```
 
@@ -56,7 +57,7 @@ Installs a copy of the selected template in this workspace. Body: none. Returns 
 
 ### POST /api/w/:key/agents
 
-Creates a custom Pi agent in the workspace. Body: `{ "name": string, "displayName": string, "description": string, "basePrompt": string }`. The mention name is 1–40 lowercase letters, digits or internal dashes. Display name is 1–80 characters, description is 1–200, and base prompt is 1–2,000, with surrounding whitespace trimmed. Names are unique within the workspace and library template names are reserved. Returns `201 AgentInfo` without the prompt. Invalid or duplicate names and reserved template names return 400 `BAD_REQUEST`.
+Creates a custom Pi agent in the workspace. Body: `{ "name": string, "displayName": string, "description": string, "basePrompt": string, "settings"?: Partial<AgentSettings> }`. The mention name is 1–40 lowercase letters, digits or internal dashes. Display name is 1–80 characters, description is 1–200, and base prompt is 1–2,000, with surrounding whitespace trimmed. Names are unique within the workspace and library template names are reserved. Returns `201 AgentInfo` with effective settings and without the prompt. Settings default to open scope, 512 output tokens per model call, no reply word cap, and provider-default temperature. Token bounds are 64–2048, word bounds are 10–500 when set, and temperature bounds are 0–2 when set. Strict scope declines requests outside the agent’s base prompt duties. Settings are captured when a run is queued. Invalid or duplicate names and reserved template names return 400 `BAD_REQUEST`.
 
 ### POST /api/w/:key/channels
 Body: `{ "name": string, "description"?: string }`. Name is 1 to 40 chars, trimmed, lowercase letters/digits/dashes only, and unique among active channels in the workspace. Description is trimmed and limited to 200 chars. Omitted or blank descriptions are returned as `null`.
@@ -79,7 +80,7 @@ Query: `parentId` (optional). All message endpoints return 404 `NOT_FOUND` if th
 ### POST /api/w/:key/channels/:channelId/messages
 Body: `{ "body": string, "parentId"?: string, "fileIds"?: string[] }` (body up to 8000 chars).
 `201 { "message": Message, "agentReply": Message | null }`
-- Without Sprites configuration, an explicit mention of an installed agent in a thread reply saves the user message and returns an agent reply with a setup error and a failed run. No Sprite is allocated.
+- Without Sprites configuration, an explicit mention of an installed agent in a channel message or thread reply saves the user message and returns an agent reply with a setup error and a failed run. No Sprite is allocated.
 
 ### DELETE /api/w/:key/channels/:channelId/messages/:messageId
 Body: none. Returns 204 and hides the message. Deleting a top-level message hides its entire thread. Deleting a reply removes it from the thread and its reply count. A missing or hidden message, or one outside the channel, returns 404 `NOT_FOUND`.
@@ -96,10 +97,10 @@ Body: none. Returns 204 and hides the message. Deleting a top-level message hide
 
 - Successful agent messages may include run metadata. Duration is measured from the start of execution to the saved result. Older messages or runs without known metadata omit the field or return null.
 
-- When Sprites are configured, an explicit, case-insensitive `@mock` in a thread reply triggers an installed Mock run inside a real private Fly Sprite. The built-in Mock agent sends the reply to Pi with the configured model and saves Pi’s answer. It uses a short, direct-answer prompt for quick end-to-end checks. Pi can read public HTML and plain-text pages linked in the current thread through its read-only page tool. Unknown mentions and top-level messages are saved as text.
+- When Sprites are configured, an explicit, case-insensitive `@mock` in a channel message or thread reply triggers an installed Mock run inside a real private Fly Sprite. The built-in Mock agent sends the reply to Pi with the configured model and saves Pi’s answer. It uses a short, direct-answer prompt for quick end-to-end checks. Pi can read public HTML and plain-text pages linked in the current thread through its read-only page tool. Unknown or uninstalled mentions remain plain text. A channel invocation saves the message as a thread root and sends the agent reply under that root.
 - The user message, agent reply, and queued run are saved atomically. `agentReply` uses the same thread root as the user reply. A rate limit or Sprite cap preserves the user message and creates a failed run and an error reply.
 - `runStatus` is `queued` or `working` while the agent message is pending, `completed` when it is done, or `failed` on error. Agent replies carry `runMode: "mock"` or `"pi"`. Clients poll every 2 seconds while a displayed run is active.
-- A workspace starts with no installed agents. Resolve the first installed mention in a thread reply. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenAI connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread, fetch saved public pages, and read or create text attachments when storage is configured.
+- A workspace starts with no installed agents. Resolve at most one distinct installed agent in each channel message or reply, ignoring mentions in URLs. Repeated mentions of the same agent queue one run. Multiple distinct installed mentions return 400 before saving the message or any run. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenAI connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread, fetch saved public pages, and read or create text attachments when storage is configured.
 
 ### GET /api/w/:key/notifications
 

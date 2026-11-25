@@ -246,7 +246,7 @@ export function createFlyAgentRunner(token: string, openAIBaseUrl?: string): Age
         basePrompt: input.mode === 'mock'
           ? 'Answer the user directly and briefly. Do not use tools for simple greetings or questions about your capabilities.'
           : input.basePrompt,
-        context: input.context,
+        context: input.context, settings: input.settings,
       }), signal, report)
       result = parseResult(raw, input.runId)
     } catch {

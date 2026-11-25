@@ -53,7 +53,7 @@ export function ChannelView({ workspaceKey, channel, messageId, agents, filesEna
           <MessageList workspaceKey={workspaceKey} onDeleted={(message) => {
             if (message.id === messageId) void navigate(channelPath(workspaceKey, channel.id), { replace: true })
           }} messages={list} empty={`This is the start of #${channel.name}.`}
-            hint={agents.length ? `Paste a link or write a note. Mention @${agents[0].name} in a thread reply.` : 'Paste a link or write a note.'}
+            hint={agents.length ? `Paste a link or write a note. Mention @${agents[0].name} to ask about a saved link or note.` : 'Paste a link or write a note.'}
             agents={agents} getThreadLink={(message) => threadPath(workspaceKey, channel.id, message.id)} />
           <Composer workspaceKey={workspaceKey} channelId={channel.id} channelName={channel.name}
             agents={agents} filesEnabled={filesEnabled} />

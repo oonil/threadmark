@@ -35,7 +35,14 @@ export type AgentRun = {
 
 export type Channel = { id: string; name: string; description: string | null; createdAt: string }
 export type ChannelInput = { name: string; description?: string }
-export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean; mode?: AgentRunMode }
-export type CreateAgentInput = Pick<AgentInfo, 'name' | 'displayName' | 'description'> & { basePrompt: string }
+export type AgentSettings = {
+  answerMode: 'strict' | 'open'
+  maxOutputTokens: number
+  maxReplyWords: number | null
+  temperature: number | null
+}
+
+export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean; mode?: AgentRunMode; settings?: AgentSettings }
+export type CreateAgentInput = Pick<AgentInfo, 'name' | 'displayName' | 'description'> & { basePrompt: string; settings?: Partial<AgentSettings> }
 export type AgentTemplate = { name: string; displayName: string; description: string; installed: boolean }
 export type Workspace = { channels: Channel[]; agents: AgentInfo[]; filesEnabled?: boolean }

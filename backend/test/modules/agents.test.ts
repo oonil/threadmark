@@ -23,6 +23,7 @@ function setup() {
     const app = createApp(database, { agentRunner, piModel, signal: controller.signal, trustFlyProxy })
     return {
       stop: () => controller.abort(),
+      request: (path: string, init: RequestInit) => app.request(path, init),
       get: async (path: string) => (await app.request(path)).json(),
       install: (base: string, name: string) => app.request(`${base}/agents-library/${name}/install`, { method: 'POST' }),
       createAgent: (base: string, body: object) => app.request(`${base}/agents`, {
@@ -62,7 +63,7 @@ test('runs thread mentions FIFO on the same workspace Sprite and scopes notifica
   const app = boot(createSpriteRunner({ execute }))
   const { base, messages, channelId, rootId } = await createThread(app)
   expect((await app.get(base)).agents).toEqual([expect.objectContaining({ name: 'mock' })])
-  expect((await app.post(messages, { body: '@mock top-level' })).agentReply).toBeNull()
+  expect((await app.post(messages, { body: 'https://example.com/@mock' })).agentReply).toBeNull()
   expect((await app.post(messages, { body: 'name@mock and @mock-extra', parentId: rootId })).agentReply).toBeNull()
 
   const first = await app.post(messages, { body: '@MOCK summarize', parentId: rootId })
@@ -270,7 +271,8 @@ test('creates workspace Pi agents and snapshots their model, prompt, and thread 
   const input = { name: 'note-helper', displayName: 'Note Helper', description: 'Summarize notes', basePrompt: 'The private base prompt' }
   const created = await app.createAgent(first.base, input)
   expect(created.status).toBe(201)
-  expect(await created.json()).toEqual({ name: input.name, displayName: input.displayName, description: input.description, mode: 'pi', available: true })
+  expect(await created.json()).toEqual({ name: input.name, displayName: input.displayName, description: input.description, mode: 'pi', available: true,
+    settings: { answerMode: 'open', maxOutputTokens: 512, maxReplyWords: null, temperature: null } })
   expect((await app.createAgent(first.base, input)).status).toBe(400)
   expect((await app.createAgent(first.base, { ...input, name: 'mock' })).status).toBe(400)
   expect((await app.get(other.base)).agents).toEqual([])
@@ -288,4 +290,42 @@ test('creates workspace Pi agents and snapshots their model, prompt, and thread 
       .toContainEqual(expect.objectContaining({ id: run.agentReply.id, runMode: 'pi', body: 'Grounded Pi response' }))
   })
   expect(runner.mock.calls[0]?.[0]).toMatchObject({ model: 'openrouter/free', basePrompt: input.basePrompt })
+})
+
+
+test('queues one agent from a channel message and keeps its settings and reply in the new thread', async () => {
+  const { boot, database } = setup()
+  const runner = vi.fn<AgentRunner>().mockResolvedValue('one two three four five six seven eight nine ten eleven twelve')
+  const app = boot(runner, false, 'gpt-6-luna')
+  const { base, messages } = await createThread(app)
+  const settings = { answerMode: 'strict', maxOutputTokens: 384, maxReplyWords: 10, temperature: 0.2 }
+  const input = { name: 'notes', displayName: 'Notes', description: 'Read notes', basePrompt: 'Summarize notes', settings }
+  expect((await app.createAgent(base, { ...input, settings: { maxOutputTokens: 63 } })).status).toBe(400)
+  const agent = await app.createAgent(base, input)
+  expect(agent.status).toBe(201)
+  expect(await agent.json()).toMatchObject({ settings })
+
+  const attempt = await app.request(messages, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: '@notes and @mock please summarize' }) })
+  expect(attempt.status).toBe(400)
+  expect((await app.get(messages)).messages).toHaveLength(1)
+  expect((await app.get(`${base}/notifications`)).runs).toEqual([])
+
+  const body = 'https://example.com/@mock @NOTES @notes summarize this'
+  const { message, agentReply } = await app.post(messages, { body })
+  expect(message).toMatchObject({ parentId: null, replyCount: 1, body })
+  expect(agentReply).toMatchObject({ parentId: message.id, runStatus: 'queued' })
+  database.prepare("UPDATE agents SET settings_json = NULL WHERE slug = 'notes'").run()
+
+  await vi.waitFor(async () => {
+    expect((await app.get(`${messages}?parentId=${message.id}`)).messages).toEqual([
+      expect.objectContaining({ id: agentReply.id, body: 'one two three four five six seven eight nine ten…' }),
+    ])
+    expect((await app.get(`${base}/notifications`)).runs).toEqual([
+      expect.objectContaining({ threadId: message.id, status: 'completed' }),
+    ])
+  })
+  expect((await app.get(messages)).messages).toHaveLength(2)
+  expect(runner).toHaveBeenCalledTimes(1)
+  expect(runner.mock.calls[0][0]).toMatchObject({ settings, context: { root: body, recent: [], request: body } })
 })

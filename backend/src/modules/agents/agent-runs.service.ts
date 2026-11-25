@@ -6,6 +6,7 @@ import type { MessagesService } from '../messages/messages.service.js'
 import type { WorkspacesService } from '../workspaces/workspaces.service.js'
 import type { AgentRunsRepository, RunExecution } from './agent-runs.repository.js'
 import type { AgentLibraryService } from './agent-library.service.js'
+import { limitReplyWords, readAgentSettings } from './agent-settings.js'
 import { AgentExecutionError, type AgentContext, type AgentResult, type AgentRunner, type RunLocation } from './agents.runner.js'
 
 const limitWindowMs = 10 * 60 * 1000
@@ -39,13 +40,13 @@ export function createAgentRunsService(
     })
   }
 
-  async function settle(run: { id: string; replyId: string; agent: string; model: string | null; workspaceId: string; channelId: string }, location: RunLocation, action: () => Promise<AgentResult>) {
+  async function settle(run: { id: string; replyId: string; agent: string; model: string | null; settingsJson: string | null; workspaceId: string; channelId: string }, location: RunLocation, action: () => Promise<AgentResult>) {
     let status: 'completed' | 'failed' = 'completed'
     let body: string
     let artifactId: string | undefined
     try {
       const result = await action()
-      body = typeof result === 'string' ? result : result.reply
+      body = limitReplyWords(typeof result === 'string' ? result : result.reply, readAgentSettings(run.settingsJson).maxReplyWords)
       if (typeof result !== 'string' && !signal?.aborted) {
         try {
           artifactId = await files.saveArtifact(run.workspaceId, run.channelId, run.id, result.artifact)
@@ -74,7 +75,7 @@ export function createAgentRunsService(
         : messages.context(run.channelId, run.threadId, run.triggerId, run.request)
       const attachments = await files.agentInputs(run.workspaceId, run.channelId, run.threadId)
       return runAgent({ ...location, agent: run.agent, basePrompt: run.basePrompt,
-        mode: run.mode, model: run.model, context: attachments === undefined ? context : { ...context, attachments } }, signal, (progress) => report(run.id, progress))
+        mode: run.mode, model: run.model, settings: readAgentSettings(run.settingsJson), context: attachments === undefined ? context : { ...context, attachments } }, signal, (progress) => report(run.id, progress))
     }).finally(schedule)
   }
 
@@ -108,7 +109,7 @@ export function createAgentRunsService(
   return {
     notifications: repository.notifications,
     post(workspaceId: string, channelId: string, parentId: string | null, body: string, clientAddress: string, fileIds: string[] = []) {
-      const agent = parentId ? library.mentioned(workspaceId, body) : undefined
+      const agent = library.mentioned(workspaceId, body)
       const response = repository.transaction(() => {
         const message = messages.create(channelId, parentId, body)
         if (fileIds.length) message.attachments = files.attach(workspaceId, channelId, message.id, fileIds)
@@ -131,12 +132,14 @@ export function createAgentRunsService(
 
         const mode = agent.mode === 'pi' ? 'pi' : 'mock'
         const agentReply = messages.createAgentReply(message, agent.name, mode, problem)
-        const contextJson = mode === 'pi' && !problem && parentId
-          ? JSON.stringify(messages.context(channelId, parentId, message.id, body)) : null
+        const threadId = parentId ?? message.id
+        const contextJson = mode === 'pi' && !problem
+          ? JSON.stringify(messages.context(channelId, threadId, message.id, body)) : null
+        if (parentId === null) message.replyCount = 1
         const runId = createId()
         repository.insert({
           id: runId, agent: agent.name, basePrompt: agent.basePrompt, mode,
-          model: piModel ?? null, contextJson,
+          model: piModel ?? null, contextJson, settingsJson: JSON.stringify(readAgentSettings(agent.settingsJson)),
           workspaceId, triggerId: message.id, replyId: agentReply.id,
           status: problem ? 'failed' : 'queued', clientHash, createdAt: agentReply.createdAt,
         })

@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import type { WorkspaceEnv } from '../../middleware/workspace.js'
 import { validateJson } from '../../shared/validate.js'
+import { agentSettingsSchema } from './agent-settings.js'
 import type { AgentLibraryService } from './agent-library.service.js'
 
 const newAgent = z.object({
@@ -9,11 +10,12 @@ const newAgent = z.object({
   displayName: z.string().trim().min(1).max(80),
   description: z.string().trim().min(1).max(200),
   basePrompt: z.string().trim().min(1).max(2000),
+  settings: agentSettingsSchema.optional(),
 })
 
 export function createAgentLibraryRoutes(library: AgentLibraryService) {
   return new Hono<WorkspaceEnv>()
-    .post('/agents', validateJson(newAgent, 'Enter a lowercase mention name, display name, description and instructions'), (context) =>
+    .post('/agents', validateJson(newAgent, 'Check the agent name, instructions, and advanced settings'), (context) =>
       context.json(library.create(context.get('workspaceId'), context.req.valid('json')), 201))
     .get('/agents-library', (context) => context.json({ agents: library.templates(context.get('workspaceId')) }))
     .post('/agents-library/:name/install', (context) => {

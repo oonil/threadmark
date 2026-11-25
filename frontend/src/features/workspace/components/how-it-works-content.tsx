@@ -21,7 +21,7 @@ export function HowItWorksContent({ action }: { action: { to: string; label: str
             Open Agent Library and choose Create agent. Use <code>note-helper</code> as the mention name,
             <strong> Note Helper</strong> as the display name, and “Summarize saved articles” as the description.
             For the base prompt, enter “Read public pages linked in this thread and summarize them in plain language.”
-            Open a thread on the article and send:
+            Send the link with this mention, or use it in a reply to a saved article:
           </p>
           <p className="mt-2 rounded-md bg-accent px-3 py-2 font-medium text-accent-foreground">{sampleRequest.body}</p>
         </li>

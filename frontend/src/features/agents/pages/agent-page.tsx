@@ -32,23 +32,31 @@ export function AgentPage() {
 
         <section className="space-y-2">
           <h2 className="font-semibold">How to use it</h2>
-          <p>Open a message’s thread and mention <MentionChip name={agent.name} /> in your reply.</p>
+          <p>Mention <MentionChip name={agent.name} /> in a channel message or thread reply. The answer appears in the thread.</p>
           <p className="break-words rounded-md bg-muted px-3 py-2 text-sm">{'@' + agent.name} test this thread</p>
           <p className="text-sm text-muted-foreground">Follow its progress in the thread or in Notifications.</p>
         </section>
 
+        {agent.settings && <section className="space-y-2">
+          <h2 className="font-semibold">Answer settings</h2>
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+            <dt>Answer scope</dt><dd className="capitalize">{agent.settings.answerMode}</dd>
+            <dt>Max output tokens</dt><dd>{agent.settings.maxOutputTokens}</dd>
+            <dt>Max reply words</dt><dd>{agent.settings.maxReplyWords ?? 'No word cap'}</dd>
+            <dt>Temperature</dt><dd>{agent.settings.temperature ?? 'Provider default'}</dd>
+          </dl>
+        </section>}
         {agent.name === 'mock' && <section className="space-y-2">
           <h2 className="font-semibold">What Mock does</h2>
           <p className="text-sm text-muted-foreground">
-            Mock uses the opening message, recent human replies, and your request to generate a mock response on a private Fly Sprite.
-            It uses the text you provide. Link fetching and model calls are planned for a later release.
+            Mock sends a short test request through Pi on a private Fly Sprite using the configured model.
           </p>
           {agent.available === false && <p className="text-sm text-muted-foreground">Mock needs a configured Fly Sprites token before it can run.</p>}
         </section>}
         {agent.mode === 'pi' && <section className="space-y-2">
           <h2 className="font-semibold">How it runs</h2>
-          <p className="text-sm text-muted-foreground">Pi runs on this workspace’s Fly Sprite. It can read the thread and list its saved URLs using the configured OpenRouter model.</p>
-          {agent.available === false && <p className="text-sm text-muted-foreground">Pi needs a configured Fly OpenRouter connector and model before it can run.</p>}
+          <p className="text-sm text-muted-foreground">Pi runs on this workspace’s Fly Sprite. It can read the thread and list its saved URLs using the configured OpenAI model.</p>
+          {agent.available === false && <p className="text-sm text-muted-foreground">Pi needs a configured Fly OpenAI connector and model before it can run.</p>}
         </section>}
       </div>
     </main>

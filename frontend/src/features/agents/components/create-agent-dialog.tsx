@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import type { AgentSettings } from '@/types/contract'
 import { useCreateAgent } from '../hooks/use-agent-library'
 
 export function CreateAgentDialog({ workspaceKey }: { workspaceKey: string }) {
@@ -35,8 +36,18 @@ function CreateAgentForm({ workspaceKey, onClose }: { workspaceKey: string; onCl
     event.preventDefault()
     if (create.isPending) return
     const fields = new FormData(event.currentTarget)
+    const optionalNumber = (name: string) => {
+      const value = fields.get(name)
+      return value === null || value === '' ? null : Number(value)
+    }
+    const settings: AgentSettings = {
+      answerMode: fields.get('answerMode') === 'strict' ? 'strict' : 'open',
+      maxOutputTokens: optionalNumber('maxOutputTokens') ?? 512,
+      maxReplyWords: optionalNumber('maxReplyWords'),
+      temperature: optionalNumber('temperature'),
+    }
     create.mutate({ name: String(fields.get('name')), displayName: String(fields.get('displayName')),
-      description: String(fields.get('description')), basePrompt: String(fields.get('basePrompt')) })
+      description: String(fields.get('description')), basePrompt: String(fields.get('basePrompt')), settings })
   }
 
   return (
@@ -53,6 +64,32 @@ function CreateAgentForm({ workspaceKey, onClose }: { workspaceKey: string; onCl
       <label className="grid gap-1.5 font-medium">Base prompt
         <Textarea name="basePrompt" rows={3} maxLength={2000} required placeholder="e.g. Summarize the thread and list unresolved questions." />
       </label>
+      <details className="rounded-md bg-muted px-3 py-2">
+        <summary className="cursor-pointer font-medium">Advanced settings</summary>
+        <div className="mt-3 grid gap-3">
+          <div className="grid gap-1.5">
+            <label htmlFor="agent-answer-scope" className="font-medium">Answer scope</label>
+            <select id="agent-answer-scope" name="answerMode" defaultValue="open" aria-describedby="agent-answer-scope-hint"
+              className="h-10 w-full rounded-md border bg-background px-3">
+              <option value="open">Open</option>
+              <option value="strict">Strict</option>
+            </select>
+            <p id="agent-answer-scope-hint" className="text-xs text-muted-foreground">Strict limits answers to the duties in the base prompt.</p>
+          </div>
+          <div className="grid gap-1.5">
+            <label htmlFor="agent-output-tokens" className="font-medium">Max output tokens</label>
+            <Input id="agent-output-tokens" name="maxOutputTokens" type="number" min={64} max={2048} step={1}
+              defaultValue={512} required aria-describedby="agent-output-tokens-hint" />
+            <p id="agent-output-tokens-hint" className="text-xs text-muted-foreground">Limit per model call.</p>
+          </div>
+          <label className="grid gap-1.5 font-medium">Max reply words
+            <Input name="maxReplyWords" type="number" min={10} max={500} step={1} placeholder="No word cap" />
+          </label>
+          <label className="grid gap-1.5 font-medium">Temperature
+            <Input name="temperature" type="number" min={0} max={2} step="any" placeholder="Provider default" />
+          </label>
+        </div>
+      </details>
       {create.isError && <p role="alert" className="text-sm text-destructive">{create.error.message}</p>}
       <Button type="submit" disabled={create.isPending} className="min-h-11 justify-self-end">
         {create.isPending ? 'Creating…' : 'Create agent'}

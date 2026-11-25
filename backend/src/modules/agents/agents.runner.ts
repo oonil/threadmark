@@ -1,4 +1,4 @@
-import type { Attachment, RunProgress } from '../../shared/types.js'
+import type { AgentSettings, Attachment, RunProgress } from '../../shared/types.js'
 
 export type AgentArtifact = { filename: string; text: string }
 export type AgentResult = string | { reply: string; artifact: AgentArtifact }
@@ -19,6 +19,7 @@ export type AgentRunner = ((input: RunLocation & {
   mode: string
   model?: string | null
   context: AgentContext
+  settings?: AgentSettings
 }, signal?: AbortSignal, report?: (progress: RunProgress) => void) => Promise<AgentResult>) & {
   recover?: (run: RunLocation, signal?: AbortSignal, report?: (progress: RunProgress) => void) => Promise<AgentResult>
   cleanup?: (run: RunLocation) => Promise<void>

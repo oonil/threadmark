@@ -67,6 +67,9 @@ export function migrateDatabase(database: Database.Database) {
     if (!runColumns.some(({ name }) => name === 'started_at')) {
       database.exec('ALTER TABLE agent_runs ADD COLUMN started_at INTEGER')
     }
+    if (!runColumns.some(({ name }) => name === 'settings_json')) {
+      database.exec('ALTER TABLE agent_runs ADD COLUMN settings_json TEXT')
+    }
     const agentColumns = database.prepare<[], { name: string; notnull: number }>('PRAGMA table_info(agents)').all()
     if (agentColumns.some(({ name, notnull }) => name === 'library_slug' && notnull)) {
       database.exec('ALTER TABLE agents RENAME TO agents_legacy')
@@ -74,6 +77,11 @@ export function migrateDatabase(database: Database.Database) {
       database.exec(`INSERT INTO agents (workspace_id, slug, library_slug, display_name, description, base_prompt, mode)
         SELECT workspace_id, slug, library_slug, display_name, description, base_prompt, mode FROM agents_legacy;
         DROP TABLE agents_legacy;`)
+    }
+
+    if (!database.prepare<[], { name: string }>('PRAGMA table_info(agents)').all()
+      .some(({ name }) => name === 'settings_json')) {
+      database.exec('ALTER TABLE agents ADD COLUMN settings_json TEXT')
     }
 
     if (database.pragma('user_version', { simple: true }) === 0) {

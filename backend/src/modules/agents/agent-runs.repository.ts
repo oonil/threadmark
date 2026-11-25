@@ -13,6 +13,7 @@ type StoredRun = {
   mode: string
   model: string | null
   contextJson: string | null
+  settingsJson: string | null
   status: RunStatus
   clientHash: string
   createdAt: string
@@ -28,6 +29,7 @@ type Execution = {
   mode: string
   model: string | null
   contextJson: string | null
+  settingsJson: string | null
   spriteName: string
   channelId: string
   threadId: string
@@ -38,9 +40,9 @@ type Execution = {
 export function createAgentRunsRepository(database: Database.Database) {
   const insert = database.prepare<StoredRun>(`
     INSERT INTO agent_runs (id, workspace_id, trigger_message_id, reply_message_id, agent,
-      status, admitted, client_hash, created_at, base_prompt, mode, model, context_json)
+      status, admitted, client_hash, created_at, base_prompt, mode, model, context_json, settings_json)
     VALUES (@id, @workspaceId, @triggerId, @replyId, @agent, @status,
-      CASE @status WHEN 'queued' THEN 1 ELSE 0 END, @clientHash, @createdAt, @basePrompt, @mode, @model, @contextJson)
+      CASE @status WHEN 'queued' THEN 1 ELSE 0 END, @clientHash, @createdAt, @basePrompt, @mode, @model, @contextJson, @settingsJson)
   `)
   const countWorkspace = database.prepare<[string, string], { count: number }>(`
     SELECT COUNT(*) AS count FROM agent_runs WHERE workspace_id = ? AND created_at > ? AND admitted = 1
@@ -51,13 +53,13 @@ export function createAgentRunsRepository(database: Database.Database) {
   const notifications = database.prepare<[string], RunHistoryRow>(`
     WITH workspace_runs AS (
       SELECT r.id, r.agent, r.mode, r.status, c.id AS channelId, c.name AS channelName,
-        m.parent_id AS threadId, r.created_at AS createdAt, r.rowid AS sequence, r.steps_json AS stepsJson,
+        COALESCE(m.parent_id, m.id) AS threadId, r.created_at AS createdAt, r.rowid AS sequence, r.steps_json AS stepsJson,
         CASE WHEN r.status = 'failed' THEN reply.body END AS error
       FROM agent_runs AS r
       JOIN messages AS m ON m.id = r.trigger_message_id
       JOIN messages AS reply ON reply.id = r.reply_message_id
       JOIN channels AS c ON c.id = m.channel_id
-      JOIN messages AS root ON root.id = m.parent_id
+      JOIN messages AS root ON root.id = COALESCE(m.parent_id, m.id)
       WHERE r.workspace_id = ? AND c.deleted_at IS NULL AND root.deleted_at IS NULL AND reply.deleted_at IS NULL
     ), recent AS (
       SELECT * FROM workspace_runs WHERE status IN ('completed', 'failed')
@@ -77,8 +79,8 @@ export function createAgentRunsRepository(database: Database.Database) {
   const next = database.prepare<[], Execution>(`
     SELECT r.id, r.workspace_id AS workspaceId, r.trigger_message_id AS triggerId,
       r.reply_message_id AS replyId, r.agent, COALESCE(r.base_prompt, 'Return a deterministic mock thread reply.') AS basePrompt,
-      r.mode, r.model, r.context_json AS contextJson, w.sprite_name AS spriteName, m.channel_id AS channelId,
-      m.parent_id AS threadId, m.body AS request, r.started_at AS startedAt
+      r.mode, r.model, r.context_json AS contextJson, r.settings_json AS settingsJson, w.sprite_name AS spriteName, m.channel_id AS channelId,
+      COALESCE(m.parent_id, m.id) AS threadId, m.body AS request, r.started_at AS startedAt
     FROM agent_runs AS r
     JOIN workspaces AS w ON w.id = r.workspace_id
     JOIN messages AS m ON m.id = r.trigger_message_id
@@ -91,8 +93,8 @@ export function createAgentRunsRepository(database: Database.Database) {
   const finish = database.prepare<['completed' | 'failed', string]>(
     "UPDATE agent_runs SET status = ? WHERE id = ? AND status = 'working'",
   )
-  const interrupted = database.prepare<[], { id: string; replyId: string; agent: string; model: string | null; workspaceId: string; channelId: string; spriteName: string; startedAt: number | null }>(
-    "SELECT r.id, r.reply_message_id AS replyId, r.agent, r.model, r.workspace_id AS workspaceId, m.channel_id AS channelId, w.sprite_name AS spriteName, r.started_at AS startedAt " +
+  const interrupted = database.prepare<[], { id: string; replyId: string; agent: string; model: string | null; settingsJson: string | null; workspaceId: string; channelId: string; spriteName: string; startedAt: number | null }>(
+    "SELECT r.id, r.reply_message_id AS replyId, r.agent, r.model, r.settings_json AS settingsJson, r.workspace_id AS workspaceId, m.channel_id AS channelId, w.sprite_name AS spriteName, r.started_at AS startedAt " +
     "FROM agent_runs r JOIN workspaces w ON w.id = r.workspace_id JOIN messages m ON m.id = r.reply_message_id WHERE r.status = 'working'",
   )
 

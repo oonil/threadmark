@@ -18,7 +18,7 @@ export function PreviewPage() {
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         <section aria-label="Pending sample" className="rounded-lg border p-3">
           <h2 className="mb-2 px-2 text-sm font-semibold">Pending</h2>
-          <AgentMessage name="Mock" state="pending" runMode="mock" runStatus="working" />
+          <AgentMessage name="Mock" state="pending" runStatus="working" />
         </section>
         <section aria-label="Completed sample" className="rounded-lg border p-3">
           <h2 className="mb-2 px-2 text-sm font-semibold">Done</h2>
@@ -26,7 +26,7 @@ export function PreviewPage() {
         </section>
         <section aria-label="Error sample" className="rounded-lg border p-3">
           <h2 className="mb-2 px-2 text-sm font-semibold">Error</h2>
-          <AgentMessage name="Mock" state="error" runMode="mock" runStatus="failed" body="The Sprite run failed. Mention @mock again to retry." />
+          <AgentMessage name="Mock" state="error" runStatus="failed" body="The Sprite run failed. Mention @mock again to retry." />
         </section>
       </div>
       <section className="mt-6 max-w-lg rounded-lg border p-3">

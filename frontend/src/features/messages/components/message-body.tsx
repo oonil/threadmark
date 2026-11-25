@@ -34,7 +34,7 @@ export function MessageBody({ body, agents }: { body: string; agents: AgentInfo[
 
   return (
     <>
-      <p className={`wrap-anywhere whitespace-pre-wrap max-md:text-sm ${standaloneLink ? 'hidden md:block' : ''}`}>{text}</p>
+      {!standaloneLink && <p className="wrap-anywhere whitespace-pre-wrap text-[15px] leading-6">{text}</p>}
       {firstLink && <LinkUnfurl url={firstLink} />}
     </>
   )

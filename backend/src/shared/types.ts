@@ -1,3 +1,5 @@
+export type AgentReplyMeta = { sprite: string; model: string; durationMs: number }
+
 export type Channel = { id: string; name: string; description: string | null; createdAt: string }
 
 export type RunStatus = 'queued' | 'working' | 'completed' | 'failed'
@@ -16,6 +18,7 @@ export type Message = {
   createdAt: string
   runStatus?: RunStatus
   runMode?: AgentMode
+  meta?: AgentReplyMeta | null
   replyCount: number
 }
 

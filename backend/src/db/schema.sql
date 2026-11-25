@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS messages (
   parent_id TEXT REFERENCES messages(id),
   author TEXT NOT NULL,
   body TEXT NOT NULL,
+  meta_json TEXT,
   status TEXT NOT NULL,
   deleted_at TEXT,
   created_at TEXT NOT NULL

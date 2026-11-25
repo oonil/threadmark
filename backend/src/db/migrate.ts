@@ -44,6 +44,10 @@ export function migrateDatabase(database: Database.Database) {
       CREATE UNIQUE INDEX IF NOT EXISTS active_channel_names
       ON channels (workspace_id, name) WHERE deleted_at IS NULL
     `)
+    if (!database.prepare<[], { name: string }>('PRAGMA table_info(messages)').all()
+      .some(({ name }) => name === 'meta_json')) {
+      database.exec('ALTER TABLE messages ADD COLUMN meta_json TEXT')
+    }
     const runColumns = database.prepare<[], { name: string }>('PRAGMA table_info(agent_runs)').all()
     if (!runColumns.some(({ name }) => name === 'base_prompt')) {
       database.exec('ALTER TABLE agent_runs ADD COLUMN base_prompt TEXT')

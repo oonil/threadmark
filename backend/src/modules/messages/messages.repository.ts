@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3'
-import type { AgentMode, Message, RunStatus } from '../../shared/types.js'
+import type { AgentMode, AgentReplyMeta, Message, RunStatus } from '../../shared/types.js'
 
-type MessageRow = Omit<Message, 'runStatus' | 'runMode'> & { runStatus: RunStatus | null; runMode: AgentMode | null }
+type MessageRow = Omit<Message, 'runStatus' | 'runMode' | 'meta'> & { runStatus: RunStatus | null; runMode: AgentMode | null; metaJson: string | null }
 
 export function createMessagesRepository(database: Database.Database) {
   const findRoot = database.prepare<[string, string], { body: string }>(
@@ -9,7 +9,7 @@ export function createMessagesRepository(database: Database.Database) {
   )
   const list = database.prepare<[string, string | null], MessageRow>(`
     SELECT m.id, m.channel_id AS channelId, m.parent_id AS parentId,
-      m.author, m.body, m.status, m.created_at AS createdAt, ar.status AS runStatus, ar.mode AS runMode,
+      m.author, m.body, m.meta_json AS metaJson, m.status, m.created_at AS createdAt, ar.status AS runStatus, ar.mode AS runMode,
       (SELECT COUNT(*) FROM messages AS r WHERE r.channel_id = m.channel_id AND r.parent_id = m.id AND r.deleted_at IS NULL)
         AS replyCount
     FROM messages AS m LEFT JOIN agent_runs AS ar ON ar.reply_message_id = m.id
@@ -20,8 +20,8 @@ export function createMessagesRepository(database: Database.Database) {
     INSERT INTO messages (id, channel_id, parent_id, author, body, status, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `)
-  const finish = database.prepare<[string, 'done' | 'error', string]>(
-    'UPDATE messages SET body = ?, status = ? WHERE id = ? AND status = \'pending\'',
+  const finish = database.prepare<[string, 'done' | 'error', string | null, string]>(
+    'UPDATE messages SET body = ?, status = ?, meta_json = ? WHERE id = ? AND status = \'pending\'',
   )
   const recent = database.prepare<[string, string, string], { body: string }>(`
     SELECT body FROM messages
@@ -42,11 +42,15 @@ export function createMessagesRepository(database: Database.Database) {
     remove: (channelId: string, messageId: string, deletedAt: string) => remove.run(deletedAt, channelId, messageId).changes,
     findRoot: (channelId: string, parentId: string) => findRoot.get(channelId, parentId),
     list: (channelId: string, parentId: string | null): Message[] =>
-      list.all(channelId, parentId).map(({ runStatus, runMode, ...message }) =>
-        runStatus && runMode ? { ...message, runStatus, runMode } : message),
+      list.all(channelId, parentId).map(({ runStatus, runMode, metaJson, ...message }) => ({
+        ...message,
+        ...(runStatus && runMode ? { runStatus, runMode } : {}),
+        ...(metaJson ? { meta: JSON.parse(metaJson) as AgentReplyMeta } : {}),
+      })),
     recent: (channelId: string, threadId: string, triggerId: string) =>
       recent.all(channelId, threadId, triggerId).reverse().map(({ body }) => body.slice(0, 1000)),
-    finish: (id: string, status: 'done' | 'error', body: string) => finish.run(body, status, id),
+    finish: (id: string, status: 'done' | 'error', body: string, meta?: AgentReplyMeta) =>
+      finish.run(body, status, meta ? JSON.stringify(meta) : null, id),
     insert(message: Message) {
       const { id, channelId, parentId, author, body, status, createdAt } = message
       insert.run(id, channelId, parentId, author, body, status, createdAt)

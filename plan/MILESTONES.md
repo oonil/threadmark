@@ -99,6 +99,10 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 
 - Hide deleted channels and messages from workspace views. Protect `unsorted`, remove deleted threads from Notifications, and verify existing links and counts.
 
+## R2: Channel and thread polish
+
+- Group 1 fixes duplicate link previews, reveals metadata on completed Pi replies, and makes failures compact. Group 2 polishes density, status labels, navigation, and the composer after Group 1 verification. Retry is deferred.
+
 ## M5: Share and polish (about 2 hours)
 **FE mostly, BE for small fixes.**
 - Implement the full link, Copy button, and QR code (`qrcode.react`) in the workspace feature's `share-page.tsx` for `/w/:key/share`.

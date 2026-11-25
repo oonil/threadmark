@@ -1,8 +1,9 @@
 import { Pencil } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ConfirmDeleteDialog } from '@/components/layout/confirm-delete-dialog'
+import { IconTooltip } from '@/components/layout/icon-tooltip'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Channel } from '@/types/contract'
 import { useDeleteChannel, useUpdateChannel } from '../hooks/use-channels'
 import { ChannelForm } from './channel-form'
@@ -13,17 +14,20 @@ export function EditChannelDialog({ workspaceKey, channel, onUpdated, onDeleted 
   onUpdated: (channel: Channel) => void
   onDeleted: () => void
 }) {
+  const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const removal = useDeleteChannel(workspaceKey, channel.id, onDeleted)
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger render={<Button variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-8"
-          aria-label="Edit channel" title="Edit channel" />}>
-          <Pencil aria-hidden className="size-4" />
-        </DialogTrigger>
-        <DialogContent>
+        <IconTooltip label="Edit channel">
+          <Button ref={trigger} variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-8"
+            aria-label="Edit channel" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+            <Pencil aria-hidden className="size-4" />
+          </Button>
+        </IconTooltip>
+        <DialogContent finalFocus={trigger}>
           <DialogHeader>
             <DialogTitle>Edit channel</DialogTitle>
             <DialogDescription>Use up to 40 lowercase letters, numbers, or dashes.</DialogDescription>

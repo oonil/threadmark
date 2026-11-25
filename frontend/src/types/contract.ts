@@ -1,3 +1,5 @@
+export type AgentReplyMeta = { sprite: string; model: string; durationMs: number }
+
 export type Message = {
   id: string
   channelId: string
@@ -8,6 +10,7 @@ export type Message = {
   createdAt: string
   runStatus?: AgentRunStatus
   runMode?: AgentRunMode
+  meta?: AgentReplyMeta | null
   replyCount: number
 }
 

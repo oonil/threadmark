@@ -179,7 +179,9 @@ test.each(['connection loss', 'backend restart'])('recovers a saved reply after 
   await vi.waitFor(async () => {
     const { messages: thread } = await app.get(`${messages}?parentId=${rootId}`)
     expect(thread.filter((message: { body: string }) => message.body === 'Saved answer'))
-      .toEqual([expect.objectContaining({ id: agentReply.id, runStatus: 'completed' })])
+      .toEqual([expect.objectContaining({ id: agentReply.id, runStatus: 'completed',
+        meta: { sprite: expect.stringMatching(/^threadmark-/), model: 'test-model', durationMs: expect.any(Number) },
+      })])
     const { runs } = await app.get(`${base}/notifications`)
     expect(runs[0].steps).toContainEqual(expect.objectContaining({ stage: 'checking_sprite_result' }))
     expect(results.size).toBe(0)

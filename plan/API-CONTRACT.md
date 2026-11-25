@@ -23,6 +23,7 @@ type Message = {
   createdAt: string;
   runStatus?: "queued" | "working" | "completed" | "failed";
   runMode?: "mock" | "pi";
+  meta?: { sprite: string; model: string; durationMs: number } | null;
   replyCount: number;           // number of thread replies (0 for replies themselves)
 };
 
@@ -83,6 +84,8 @@ Body: `{ "body": string, "parentId"?: string }` (body 1 to 8000 chars).
 Body: none. Returns 204 and hides the message. Deleting a top-level message hides its entire thread. Deleting a reply removes it from the thread and its reply count. A missing or hidden message, or one outside the channel, returns 404 `NOT_FOUND`.
 
 ### Agent runs (M4)
+
+- Successful agent messages may include run metadata. Duration is measured from the start of execution to the saved result. Older messages or runs without known metadata omit the field or return null.
 
 - When Sprites are configured, an explicit, case-insensitive `@mock` in a thread reply triggers an installed Mock run inside a real private Fly Sprite. The built-in Mock agent sends the reply to Pi with the configured model and saves Pi’s answer. It uses a short, direct-answer prompt for quick end-to-end checks. Pi can read public HTML and plain-text pages linked in the current thread through its read-only page tool. Unknown mentions and top-level messages are saved as text.
 - The user message, agent reply, and queued run are saved atomically. `agentReply` uses the same thread root as the user reply. A rate limit or Sprite cap preserves the user message and creates a failed run and an error reply.

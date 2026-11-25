@@ -91,8 +91,8 @@ export function createAgentRunsRepository(database: Database.Database) {
   const finish = database.prepare<['completed' | 'failed', string]>(
     "UPDATE agent_runs SET status = ? WHERE id = ? AND status = 'working'",
   )
-  const interrupted = database.prepare<[], { id: string; replyId: string; agent: string; spriteName: string; startedAt: number | null }>(
-    "SELECT r.id, r.reply_message_id AS replyId, r.agent, w.sprite_name AS spriteName, r.started_at AS startedAt " +
+  const interrupted = database.prepare<[], { id: string; replyId: string; agent: string; model: string | null; spriteName: string; startedAt: number | null }>(
+    "SELECT r.id, r.reply_message_id AS replyId, r.agent, r.model, w.sprite_name AS spriteName, r.started_at AS startedAt " +
     "FROM agent_runs r JOIN workspaces w ON w.id = r.workspace_id WHERE r.status = 'working'",
   )
 

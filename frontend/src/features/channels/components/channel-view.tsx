@@ -2,6 +2,7 @@ import { brand } from '@/app/brand'
 import { Hash, Link2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { channelPath, threadPath, workspacePath } from '@/app/paths'
+import { IconTooltip } from '@/components/layout/icon-tooltip'
 import { ErrorState } from '@/components/layout/error-state'
 import { LoadingState } from '@/components/layout/loading-state'
 import { Composer, MessageList, ThreadPanel, useMessages } from '@/features/messages'
@@ -37,10 +38,10 @@ export function ChannelView({ workspaceKey, channel, messageId, agents, onUpdate
           </div>
           <div className="flex shrink-0 items-center">
             {channel.name !== 'unsorted' && <EditChannelDialog workspaceKey={workspaceKey} channel={channel} onUpdated={onUpdated} onDeleted={onDeleted} />}
-            <Link className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:size-8"
-              aria-label="Share workspace" title="Share workspace" to={`${workspacePath(workspaceKey)}/share`}>
+            <IconTooltip label="Share workspace"><Link className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:size-8"
+              aria-label="Share workspace" to={`${workspacePath(workspaceKey)}/share`}>
               <Link2 aria-hidden className="size-4" />
-            </Link>
+            </Link></IconTooltip>
           </div>
         </header>
         {query.isPending && <LoadingState className="p-6">Loading messages…</LoadingState>}

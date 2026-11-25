@@ -35,6 +35,7 @@ export function ComposerField({ agents = [], channelName, reply = false, pending
   const matching = agents.filter(({ name }) => name.toLowerCase().startsWith(typedMention?.query.toLowerCase() ?? ''))
   const isOpen = agents.length > 0 && pickerOpen
   const selectedIndex = matching.length ? Math.min(active, matching.length - 1) : 0
+  const quickAgents = reply ? agents.filter(({ available }) => available !== false).slice(0, 3) : []
   const label = reply ? 'Reply' : 'Message'
   const canSend = Boolean(body.trim()) && !pending
   const tokens = splitMessageTokens(body)
@@ -107,6 +108,15 @@ export function ComposerField({ agents = [], channelName, reply = false, pending
 
   return (
     <form onSubmit={send} className="shrink-0 bg-background p-3 pt-2 sm:px-5">
+      {quickAgents.length > 0 && <div className="mb-1.5 flex flex-wrap gap-1">
+        {quickAgents.map(({ name }) => (
+          <Button key={name} type="button" variant="ghost" size="sm" disabled={pending}
+            className="rounded-full bg-accent px-2 text-xs text-accent-foreground max-md:min-h-11"
+            onClick={() => insertMention(name, true)}>
+            @{name}
+          </Button>
+        ))}
+      </div>}
       <div className="rounded-lg border focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/40">
         <div className="relative">
           {hasHighlight && (
@@ -145,6 +155,9 @@ export function ComposerField({ agents = [], channelName, reply = false, pending
           </Button>
         </div>
       </div>
+      <p className="mt-1 hidden text-right text-xs text-muted-foreground md:block">
+        Enter to send · Shift+Enter for a new line
+      </p>
       {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
     </form>
   )

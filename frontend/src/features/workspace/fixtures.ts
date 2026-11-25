@@ -16,7 +16,6 @@ export const sampleLink: Message = {
 
 export const sampleAgentReply: AgentMessageProps = {
   name: 'Mock',
-  runMode: 'mock',
   runStatus: 'completed',
   state: 'done',
   time: '3:58 PM',

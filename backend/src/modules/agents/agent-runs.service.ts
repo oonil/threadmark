@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createId } from '../../shared/ids.js'
-import type { RunProgress } from '../../shared/types.js'
+import type { AgentReplyMeta, RunProgress } from '../../shared/types.js'
 import type { MessagesService } from '../messages/messages.service.js'
 import type { WorkspacesService } from '../workspaces/workspaces.service.js'
 import type { AgentRunsRepository, RunExecution } from './agent-runs.repository.js'
@@ -27,16 +27,16 @@ export function createAgentRunsService(
     if (!signal?.aborted) repository.appendStep(id, { ...progress, createdAt: new Date().toISOString() })
   }
 
-  function finalize(run: { id: string; replyId: string }, status: 'completed' | 'failed', body: string) {
+  function finalize(run: { id: string; replyId: string }, status: 'completed' | 'failed', body: string, meta?: AgentReplyMeta) {
     return repository.transaction(() => {
       if (!repository.finish(run.id, status)) return false
-      messages.finishAgentReply(run.replyId, status === 'completed' ? 'done' : 'error', body)
+      messages.finishAgentReply(run.replyId, status === 'completed' ? 'done' : 'error', body, meta)
       report(run.id, { stage: status })
       return true
     })
   }
 
-  async function settle(run: { id: string; replyId: string; agent: string }, location: RunLocation, action: () => Promise<string>) {
+  async function settle(run: { id: string; replyId: string; agent: string; model: string | null }, location: RunLocation, action: () => Promise<string>) {
     let status: 'completed' | 'failed' = 'completed'
     let body: string
     try {
@@ -46,7 +46,10 @@ export function createAgentRunsService(
       body = error instanceof AgentExecutionError ? error.message : 'The Sprite run failed.'
       body += ` Mention @${run.agent} again to retry.`
     }
-    if (!signal?.aborted && finalize(run, status, body)) {
+    const meta = status === 'completed' && run.model && location.spriteName && location.startedAt !== null
+      ? { sprite: location.spriteName, model: run.model, durationMs: Math.max(0, Date.now() - location.startedAt) }
+      : undefined
+    if (!signal?.aborted && finalize(run, status, body, meta)) {
       void runner?.cleanup?.(location).catch(() => console.error('Could not remove the saved Sprite result.'))
     }
   }

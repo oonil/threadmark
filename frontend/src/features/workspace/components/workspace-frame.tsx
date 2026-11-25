@@ -1,8 +1,8 @@
-import { Bell, Library, Menu, X } from 'lucide-react'
+import { Bell, CircleHelp, Library, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { brand } from '@/app/brand'
-import { agentLibraryPath, channelPath, notificationsPath, workspacePath } from '@/app/paths'
+import { agentLibraryPath, channelPath, notificationsPath, workspaceGuidePath, workspacePath } from '@/app/paths'
 import { Button } from '@/components/ui/button'
 import { Sidebar, useSidebar } from '@/components/ui/sidebar'
 import { ChannelList, NewChannelDialog, type ChannelOutletContext } from '@/features/channels'
@@ -66,6 +66,11 @@ export function WorkspaceFrame({ workspaceKey, channels, agents }: {
                 className={({ isActive }) => cn('flex min-h-8 items-center gap-2 rounded-md px-3 py-1.5 text-sm max-md:min-h-11',
                   isActive ? 'bg-sidebar-primary font-medium text-sidebar-primary-foreground' : 'hover:bg-sidebar-accent hover:text-white')}>
                 <Library aria-hidden className="size-4 shrink-0 opacity-80" />Agent Library
+              </NavLink>
+              <NavLink to={workspaceGuidePath(workspaceKey)} onClick={() => setOpenMobile(false)}
+                className={({ isActive }) => cn('flex min-h-8 items-center gap-2 rounded-md px-3 py-1.5 text-sm max-md:min-h-11',
+                  isActive ? 'bg-sidebar-primary font-medium text-sidebar-primary-foreground' : 'hover:bg-sidebar-accent hover:text-white')}>
+                <CircleHelp aria-hidden className="size-4 shrink-0 opacity-80" />How it works
               </NavLink>
             </nav>
             <ChannelList workspaceKey={workspaceKey} channels={channels} onCreate={openCreate}

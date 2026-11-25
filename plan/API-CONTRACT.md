@@ -117,6 +117,7 @@ Run steps are ordered from earliest to latest. They report queue, Sprite, worker
 | URL | Page |
 |---|---|
 | `/` | Landing: create workspace, join box, "continue" if a key is saved |
+| `/how-it-works` | Public guide to Threadmark and its Fly Sprite workflow |
 | `/join` | Join box (paste a key or full link) |
 | `/w/:key` | Redirects to the built-in `unsorted` channel |
 | `/w/:key/c/:channelId` | Channel: message list, composer, thread panel |
@@ -124,6 +125,7 @@ Run steps are ordered from earliest to latest. They report queue, Sprite, worker
 | `/w/:key/notifications` | Agent run history with links to threads |
 | `/w/:key/agents-library` | Browse and install agent templates |
 | `/w/:key/agents/:agentName` | Agent details, availability, and invocation instructions |
+| `/w/:key/how-it-works` | Same guide inside the workspace sidebar and layout |
 | `/w/:key/share` | Share link, copy button, QR code |
 | anything else or bad key | Not found page with a link to `/` |
 

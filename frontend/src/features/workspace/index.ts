@@ -1,3 +1,4 @@
+export { PublicHowItWorksPage, WorkspaceHowItWorksPage } from './pages/how-it-works-page'
 export { JoinPage } from './pages/join-page'
 export { LandingPage } from './pages/landing-page'
 export { SharePage } from './pages/share-page'

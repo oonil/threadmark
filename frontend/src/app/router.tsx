@@ -2,8 +2,11 @@ import { createBrowserRouter } from 'react-router'
 import { AgentLibraryPage, AgentPage } from '@/features/agents'
 import { ChannelPage } from '@/features/channels'
 import { NotificationsPage } from '@/features/notifications'
-import { JoinPage, LandingPage, SharePage, WorkspaceHome, WorkspaceLayout } from '@/features/workspace'
+import {
+  JoinPage, LandingPage, PublicHowItWorksPage, SharePage, WorkspaceHome, WorkspaceHowItWorksPage, WorkspaceLayout,
+} from '@/features/workspace'
 import { NotFoundPage } from '@/pages/not-found-page'
+import { howItWorksPath } from './paths'
 
 export const router = createBrowserRouter([
   ...(import.meta.env.DEV ? [{
@@ -12,6 +15,7 @@ export const router = createBrowserRouter([
     lazy: async () => ({ Component: (await import('@/dev/preview-page')).PreviewPage }),
   }] : []),
   { path: '/', element: <LandingPage /> },
+  { path: howItWorksPath, element: <PublicHowItWorksPage /> },
   { path: '/join', element: <JoinPage /> },
   {
     path: '/w/:key',
@@ -20,6 +24,7 @@ export const router = createBrowserRouter([
       { index: true, element: <WorkspaceHome /> },
       { path: 'c/:channelId', element: <ChannelPage /> },
       { path: 'c/:channelId/t/:messageId', element: <ChannelPage /> },
+      { path: howItWorksPath.slice(1), element: <WorkspaceHowItWorksPage /> },
       { path: 'share', element: <SharePage /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'agents-library', element: <AgentLibraryPage /> },

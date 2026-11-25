@@ -1,9 +1,9 @@
 import { Link } from 'react-router'
-import { brand } from '@/app/brand'
 import { workspacePath } from '@/app/paths'
 import { Button } from '@/components/ui/button'
 import { JoinForm } from '../components/join-form'
 import { LandingPreview } from '../components/landing-preview'
+import { PublicHeader } from '../components/public-header'
 import { useCreateWorkspace } from '../hooks/use-workspace'
 import { getSavedWorkspace } from '../lib/saved-key'
 
@@ -13,20 +13,12 @@ export function LandingPage() {
 
   return (
     <>
-      <header>
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
-          <Link to="/" className="flex items-center gap-2 font-semibold">
-            <span className="grid size-7 place-items-center rounded-md bg-sidebar text-white"><img src="/favicon.svg" alt="" className="size-6" /></span>
-            {brand}
-          </Link>
-          <Link to="/join" className="rounded-md px-3 py-2 text-sm font-medium hover:bg-muted max-md:grid max-md:min-h-11 max-md:place-items-center">Join</Link>
-        </div>
-      </header>
+      <PublicHeader />
       <main className="mx-auto max-w-4xl px-5 py-12 text-center sm:py-16">
         <section aria-labelledby="landing-title" className="mx-auto max-w-2xl">
-          <h1 id="landing-title" className="text-4xl leading-tight font-bold tracking-tight sm:text-5xl">Save links and notes.</h1>
+          <h1 id="landing-title" className="text-4xl leading-tight font-bold tracking-tight sm:text-5xl">Save what you find. Ask an agent when you need it.</h1>
           <p className="mx-auto mt-4 max-w-lg text-lg text-muted-foreground">
-            Keep everything in channels and pick up the conversation where you left it.
+            Threadmark is a personal workspace for links and notes. Organize them in channels, mention an agent in a thread, and keep the answer next to the source.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Button className="max-md:min-h-11" onClick={() => create.mutate()} disabled={create.isPending}>
@@ -40,6 +32,10 @@ export function LandingPage() {
           <div className="mx-auto mt-7 max-w-sm"><JoinForm /></div>
         </section>
         <LandingPreview />
+        <a href="https://fly.io/hacksgiving/" referrerPolicy="no-referrer"
+          className="mt-4 inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline">
+          Built for Fly.io Hacksgiving
+        </a>
       </main>
     </>
   )

@@ -109,6 +109,7 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 - Add an "Open on another device" action to the workspace sidebar in `frontend/src/features/workspace/`.
 - Mobile layout works (sidebar becomes a drawer, thread becomes a full-screen panel).
 - Empty states, favicon, page titles, basic dark mode via shadcn tokens.
+- Update the Hacksgiving landing page and add the shared How it works guide on the public site and in the workspace sidebar.
 
 **Done when**
 - [ ] Scan the QR code with a phone and use the workspace there.

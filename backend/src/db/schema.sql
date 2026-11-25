@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS agent_runs (
   model TEXT,
   context_json TEXT,
   steps_json TEXT NOT NULL DEFAULT '[]',
+  started_at INTEGER,
   status TEXT NOT NULL CHECK (status IN ('queued', 'working', 'completed', 'failed')),
   admitted INTEGER NOT NULL CHECK (admitted IN (0, 1)),
   client_hash TEXT NOT NULL,

@@ -1,37 +1,59 @@
 import { createHash } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { readFileSync } from 'node:fs'
 import { APIError, SpritesClient, type Sprite } from '@fly/sprites'
 import { z } from 'zod'
 import type { RunProgress } from '../shared/types.js'
-import { AgentExecutionError, type AgentRunner } from '../modules/agents/agents.runner.js'
+import { AgentExecutionError, runDeadlineMs, type AgentRunner, type RunLocation } from '../modules/agents/agents.runner.js'
 
 const workerSource = readFileSync(new URL('./pi-worker.mjs', import.meta.url), 'utf8')
 const workerVersion = createHash('sha256').update(workerSource).digest('hex').slice(0, 16)
 const resultSchema = z.object({ reply: z.string().min(1).max(4_000) })
 const piResultSchema = z.object({
-  reply: z.string(), status: z.number().nullable(), failure: z.string().nullable(),
+  version: z.literal(1), runId: z.string(),
+  reply: z.string().max(4_000), status: z.number().int().min(100).max(599).nullable(), failure: z.string().nullable(),
   code: z.number().nullable(), stopReason: z.string().nullable(),
 })
 type Report = (progress: RunProgress) => void
 const eventPrefix = 'threadmark-event '
 const workerEvent = z.object({
   stage: z.enum(['pi_started', 'model_requested', 'model_responded', 'read_thread', 'list_saved_links',
-    'reading_saved_page', 'read_saved_page', 'saved_page_failed', 'pi_finished', 'pi_start_failed', 'connector_unreachable', 'invalid_model_request', 'request_limit']),
+    'reading_saved_page', 'read_saved_page', 'saved_page_failed', 'pi_finished', 'pi_start_failed', 'connector_timeout', 'connector_stream_interrupted', 'connector_unreachable', 'invalid_model_request', 'request_limit']),
   statusCode: z.number().int().min(100).max(599).optional(),
 })
+const resultPath = `
+const [runId] = process.argv.slice(1)
+if (!/^[A-Za-z0-9_-]{12}$/.test(runId)) throw new Error('Invalid run ID')
+const dir = homedir() + '/.threadmark'
+const resultDir = dir + '/results-v1'
+const resultPath = resultDir + '/' + runId + '.json'
+`
+
+const resultCommand = `
+import { readFile, unlink } from 'node:fs/promises'
+import { homedir } from 'node:os'
+${resultPath}
+try {
+  if (process.argv[2] === 'remove') await unlink(resultPath)
+  else process.stdout.write(await readFile(resultPath, 'utf8'))
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error
+}
+`
+
 const bootstrap = `
 import { mkdir, rename, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 
-const [version] = process.argv.slice(1)
+${resultPath}
+const version = process.argv[2]
 let input = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) {
   input += chunk
   if (input.length > 100_000) throw new Error('Pi input exceeded its limit')
 }
 const { source, payload } = JSON.parse(input)
-const dir = homedir() + '/.threadmark'
 const file = dir + '/pi-' + version + '.mjs'
 await mkdir(dir, { recursive: true, mode: 0o700 })
 try {
@@ -43,7 +65,18 @@ try {
   await rename(temporary, file)
 }
 const worker = await import(pathToFileURL(file).href)
-console.log(JSON.stringify(await worker.runPiTask(payload, event => console.error(${JSON.stringify(eventPrefix)} + JSON.stringify(event)))))
+const { code, stopReason, reply, status, failure } = await worker.runPiTask(
+  payload, event => console.error(${JSON.stringify(eventPrefix)} + JSON.stringify(event)),
+).catch(() => ({ code: null, stopReason: null, reply: '', status: null, failure: 'worker_failed' }))
+const completed = code === 0 && stopReason === 'stop' && Boolean(reply)
+const result = JSON.stringify({
+  version: 1, runId, code, stopReason, status, failure, reply: completed ? reply : '',
+})
+await mkdir(resultDir, { recursive: true, mode: 0o700 })
+const temporary = resultPath + '.' + process.pid + '.tmp'
+await writeFile(temporary, result, { mode: 0o600 })
+await rename(temporary, resultPath)
+console.log(result)
 `
 
 export interface SpriteTransport {
@@ -65,12 +98,14 @@ async function privateSprite(client: SpritesClient, name: string, report?: Repor
   }
 }
 
-function runWorker(sprite: Sprite, payload: string, signal?: AbortSignal, report?: Report) {
-  const deadline = AbortSignal.timeout(90_000)
+function runWorker(sprite: Sprite, location: RunLocation, payload: string, signal?: AbortSignal, report?: Report) {
+  const remaining = (location.startedAt ?? Date.now()) + runDeadlineMs - Date.now()
+  if (remaining <= 0) throw new AgentExecutionError('The Sprite run reached its deadline.')
+  const deadline = AbortSignal.timeout(remaining)
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline
   stop.throwIfAborted()
   return new Promise<string>((resolve, reject) => {
-    const args = ['--input-type=module', '-e', bootstrap, workerVersion]
+    const args = ['--input-type=module', '-e', bootstrap, location.runId, workerVersion]
     const command = sprite.spawn('node', args)
     let output = ''
     const fail = () => {
@@ -111,53 +146,115 @@ function runWorker(sprite: Sprite, payload: string, signal?: AbortSignal, report
   })
 }
 
-export function createFlySpriteTransport(token: string): SpriteTransport {
-  const client = new SpritesClient(token)
-  return {
-    async execute(name, payload, signal, report) {
+function parseResult(raw: string, runId: string) {
+  const result = piResultSchema.parse(JSON.parse(raw))
+  if (result.runId !== runId) throw new Error('Sprite returned a different run')
+  return result
+}
+
+export async function recheckSpriteResult(
+  read: (signal: AbortSignal) => Promise<string>,
+  location: RunLocation,
+  signal?: AbortSignal,
+  report?: Report,
+) {
+  report?.({ stage: 'checking_sprite_result' })
+  const deadline = (location.startedAt ?? Date.now()) + runDeadlineMs
+  // Allow one bounded read even if the backend restarted after the deadline.
+  const stop = AbortSignal.timeout(Math.max(5_000, deadline - Date.now()))
+  const combined = signal ? AbortSignal.any([stop, signal]) : stop
+  do {
+    combined.throwIfAborted()
+    try {
+      const check = AbortSignal.any([combined, AbortSignal.timeout(5_000)])
+      const output = await read(check)
+      if (output) return parseResult(output, location.runId)
+    } catch {
       signal?.throwIfAborted()
-      report?.({ stage: 'sprite_connecting' })
-      const sprite = await privateSprite(client, name, report).catch(() => {
-        throw new AgentExecutionError('The backend could not connect to or provision the private Sprite.')
-      })
-      return runWorker(sprite, payload, signal, report)
-    },
-  }
+    }
+    const wait = Math.min(2_000, deadline - Date.now())
+    if (wait <= 0 || combined.aborted) break
+    await delay(wait, undefined, { signal: combined }).catch(() => undefined)
+  } while (!combined.aborted)
+  signal?.throwIfAborted()
+  throw new AgentExecutionError('The Sprite connection was lost and no final result could be recovered.')
+}
+
+function completedReply(result: z.infer<typeof piResultSchema>) {
+  if (result.code === 0 && result.stopReason === 'stop' && result.reply.trim()) return result.reply
+  if (result.failure === 'openrouter_key_limit') throw new AgentExecutionError('OpenRouter rejected the connector key’s spending limit.')
+  if (result.failure === 'openrouter_training_policy') throw new AgentExecutionError('OpenRouter blocked this provider under your privacy settings.')
+  if (result.failure === 'worker_failed') throw new AgentExecutionError('The Sprite worker failed before Pi produced an answer.')
+  if (result.failure === 'pi_start_failed') throw new AgentExecutionError('Pi could not start inside the Sprite.')
+  if (result.failure === 'request_limit') throw new AgentExecutionError('Pi reached its model request limit before answering.')
+  if (result.failure === 'invalid_model_request') throw new AgentExecutionError('Pi sent an unsupported model or tool request.')
+  if (result.failure === 'connector_timeout') throw new AgentExecutionError('The Fly OpenRouter model request timed out.')
+  if (result.failure === 'connector_stream_interrupted') throw new AgentExecutionError('The OpenRouter response stream ended before Pi received a final answer.')
+  if (result.failure === 'connector_unreachable') throw new AgentExecutionError('The Sprite could not reach the Fly OpenRouter connector.')
+  if (result.status === 402) throw new AgentExecutionError('OpenRouter rejected the request for insufficient credits.')
+  if (result.status === 429) throw new AgentExecutionError('OpenRouter rate limited this run.')
+  if (result.status === 401 || result.status === 403) throw new AgentExecutionError('Fly or OpenRouter denied connector access.')
+  if (result.status === 404) throw new AgentExecutionError('OpenRouter could not route this model or connector endpoint.')
+  if (result.status && result.status >= 400) throw new AgentExecutionError(`The connector returned HTTP ${result.status}.`)
+  if (result.stopReason === 'length') throw new AgentExecutionError('The model hit its output limit before finishing.')
+  if (result.code === null || result.stopReason === 'aborted') throw new AgentExecutionError('Pi was interrupted or timed out.')
+  if (result.code !== 0) throw new AgentExecutionError('The Pi process exited before completing the run.')
+  if (result.stopReason === 'error') throw new AgentExecutionError('Pi reported a model or response-format error.')
+  if (result.stopReason !== 'stop') throw new AgentExecutionError('Pi stopped before producing a final answer.')
+  throw new AgentExecutionError('The model finished without returning answer text.')
 }
 
 export function createFlyAgentRunner(token: string, openRouterBaseUrl?: string): AgentRunner {
-  const pi = createFlySpriteTransport(token)
-  return async (input, signal, report) => {
-    const mock = input.mode === 'mock'
+  const client = new SpritesClient(token)
+  const recoveryClient = new SpritesClient(token, { timeout: 5_000 })
+
+  async function savedResult(location: RunLocation, operation: 'read' | 'remove', signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    const sprite = await recoveryClient.getSprite(location.spriteName)
+    signal?.throwIfAborted()
+    if (sprite.urlSettings?.auth !== 'sprite') throw new Error('Expected a private Sprite')
+    const result = await sprite.execFile('node', ['--input-type=module', '-e', resultCommand, location.runId, operation], {
+      signal, maxBuffer: 32_000,
+    })
+    if (result.exitCode !== 0) throw new Error('Could not access the saved Sprite result')
+    return result.stdout.toString()
+  }
+
+  const recover: NonNullable<AgentRunner['recover']> = async (location, signal, report) =>
+    completedReply(await recheckSpriteResult(check => savedResult(location, 'read', check), location, signal, report))
+
+  const run: AgentRunner = async (input, signal, report) => {
     if (!openRouterBaseUrl || !input.model) {
       throw new AgentExecutionError('The Fly OpenRouter connector or model is unavailable.')
     }
-    const raw = await pi.execute(input.spriteName, JSON.stringify({
-      baseUrl: openRouterBaseUrl,
-      model: input.model,
-      basePrompt: mock ? 'Answer the user directly and briefly. Do not use tools for simple greetings or questions about your capabilities.' : input.basePrompt,
-      context: input.context,
-    }), signal, report)
-    const result = piResultSchema.parse(JSON.parse(raw))
-    if (result.failure === 'openrouter_key_limit') throw new AgentExecutionError('OpenRouter rejected the connector key’s spending limit.')
-    if (result.failure === 'openrouter_training_policy') throw new AgentExecutionError('OpenRouter blocked this provider under your privacy settings.')
-    if (result.failure === 'pi_start_failed') throw new AgentExecutionError('Pi could not start inside the Sprite.')
-    if (result.failure === 'request_limit') throw new AgentExecutionError('Pi reached its model request limit before answering.')
-    if (result.failure === 'invalid_model_request') throw new AgentExecutionError('Pi sent an unsupported model or tool request.')
-    if (result.failure === 'connector_unreachable') throw new AgentExecutionError('The Fly OpenRouter connector timed out or disconnected.')
-    if (result.status === 402) throw new AgentExecutionError('OpenRouter rejected the request for insufficient credits.')
-    if (result.status === 429) throw new AgentExecutionError('OpenRouter rate limited this run.')
-    if (result.status === 401 || result.status === 403) throw new AgentExecutionError('Fly or OpenRouter denied connector access.')
-    if (result.status === 404) throw new AgentExecutionError('OpenRouter could not route this model or connector endpoint.')
-    if (result.status && result.status >= 400) throw new AgentExecutionError(`The connector returned HTTP ${result.status}.`)
-    if (result.stopReason === 'length') throw new AgentExecutionError('The model hit its output limit before finishing.')
-    if (result.code === null || result.stopReason === 'aborted') throw new AgentExecutionError('Pi was interrupted or timed out.')
-    if (result.code !== 0) throw new AgentExecutionError('The Pi process exited before completing the run.')
-    if (result.stopReason === 'error') throw new AgentExecutionError('Pi reported a model or response-format error.')
-    if (result.stopReason !== 'stop') throw new AgentExecutionError('Pi stopped before producing a final answer.')
-    if (!result.reply) throw new AgentExecutionError('The model finished without returning answer text.')
-    return result.reply
+    signal?.throwIfAborted()
+    report?.({ stage: 'sprite_connecting' })
+    const sprite = await privateSprite(client, input.spriteName, report).catch(() => {
+      throw new AgentExecutionError('The backend could not connect to or provision the private Sprite.')
+    })
+    let result
+    try {
+      const raw = await runWorker(sprite, input, JSON.stringify({
+        baseUrl: openRouterBaseUrl,
+        model: input.model,
+        basePrompt: input.mode === 'mock'
+          ? 'Answer the user directly and briefly. Do not use tools for simple greetings or questions about your capabilities.'
+          : input.basePrompt,
+        context: input.context,
+      }), signal, report)
+      result = parseResult(raw, input.runId)
+    } catch {
+      return recover(input, signal, report)
+    }
+    return completedReply(result)
   }
+  run.recover = recover
+  run.cleanup = async location => {
+    await savedResult(location, 'remove', AbortSignal.timeout(5_000)).catch(error => {
+      if (!(error instanceof APIError) || error.statusCode !== 404) throw error
+    })
+  }
+  return run
 }
 
 export function createSpriteRunner(transport: SpriteTransport): AgentRunner {

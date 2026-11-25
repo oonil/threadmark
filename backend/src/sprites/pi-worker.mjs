@@ -159,13 +159,16 @@ async function requestBody(request) {
 
 function startProxy(gateway, model, provider, stats, report) {
   return createServer(async (request, response) => {
+    if (request.method !== 'POST' || request.url !== '/v1/chat/completions') {
+      response.writeHead(404).end()
+      return
+    }
+    const attempt = { status: null, failure: null }
+    stats.latest = attempt
+    let timeout
     try {
-      if (request.method !== 'POST' || request.url !== '/v1/chat/completions') {
-        response.writeHead(404).end()
-        return
-      }
       if (++stats.requests > 5) {
-        stats.failure = 'request_limit'
+        attempt.failure = 'request_limit'
         report({ stage: 'request_limit' })
         response.writeHead(429).end('Pi request limit reached')
         return
@@ -174,34 +177,36 @@ function startProxy(gateway, model, provider, stats, report) {
       const modelRequest = JSON.parse(body)
       const toolNames = modelRequest.tools?.map(({ function: definition }) => definition.name) ?? []
       if (modelRequest.model !== model || toolNames.length !== tools.length || tools.some(name => !toolNames.includes(name))) {
-        stats.failure = 'invalid_model_request'
+        attempt.failure = 'invalid_model_request'
         report({ stage: 'invalid_model_request' })
         response.writeHead(400).end('Unexpected model or tool set')
         return
       }
       report({ stage: 'model_requested' })
+      timeout = AbortSignal.timeout(30_000)
       const upstream = await fetch(gateway, {
         method: 'POST',
         body: provider ? JSON.stringify({ ...modelRequest, provider: { only: [provider], allow_fallbacks: false } }) : body,
         redirect: 'error',
-        headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30_000),
+        headers: { 'Content-Type': 'application/json' }, signal: timeout,
       })
-      stats.status = upstream.status
+      attempt.status = upstream.status
       report({ stage: 'model_responded', statusCode: upstream.status })
       if (!upstream.ok) {
         const failure = await upstream.clone().json().catch(() => null)
         if (failure?.error?.metadata?.limit_source === 'openrouter_key_limit') {
-          stats.failure = 'openrouter_key_limit'
+          attempt.failure = 'openrouter_key_limit'
         } else if (upstream.status === 404 && /paid model training violation/i.test(failure?.error?.message ?? '')) {
-          stats.failure = 'openrouter_training_policy'
+          attempt.failure = 'openrouter_training_policy'
         }
       }
       response.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type') ?? 'text/plain' })
       if (upstream.body) await pipeline(Readable.fromWeb(upstream.body), response)
       else response.end()
     } catch {
-      stats.failure = 'connector_unreachable'
-      report({ stage: 'connector_unreachable' })
+      attempt.failure = timeout?.aborted ? 'connector_timeout'
+        : attempt.status !== null ? 'connector_stream_interrupted' : 'connector_unreachable'
+      report({ stage: attempt.failure })
       if (!response.headersSent) response.writeHead(502)
       response.end()
     }
@@ -247,7 +252,7 @@ async function runPi(directory, model, basePrompt, task, report) {
 
 export async function runPiTask({ baseUrl, model, provider, basePrompt, context }, report = () => {}) {
   const gateway = gatewayUrl(baseUrl)
-  const stats = { requests: 0, status: null, failure: null }
+  const stats = { requests: 0, latest: { status: null, failure: null } }
   const directory = await mkdtemp(join(tmpdir(), 'threadmark-pi-'))
   const proxy = startProxy(gateway, model, provider, stats, report)
   try {
@@ -269,11 +274,11 @@ export async function runPiTask({ baseUrl, model, provider, basePrompt, context 
       }), { mode: 0o600 }),
     ])
     const { code, events } = await runPi(directory, model, basePrompt, context.request, report).catch(() => {
-      stats.failure = 'pi_start_failed'
+      stats.latest.failure = 'pi_start_failed'
       report({ stage: 'pi_start_failed' })
       return { code: null, events: '' }
     })
-    if (stats.failure !== 'pi_start_failed') report({ stage: 'pi_finished' })
+    if (stats.latest.failure !== 'pi_start_failed') report({ stage: 'pi_finished' })
     const decoded = events.split('\n').flatMap(line => {
       try { return [JSON.parse(line)] } catch { return [] }
     })
@@ -282,7 +287,7 @@ export async function runPiTask({ baseUrl, model, provider, basePrompt, context 
     const assistant = decoded.filter(event => event.type === 'message_end' && event.message?.role === 'assistant').at(-1)
     const answer = assistant?.message?.content?.filter(item => item.type === 'text').map(item => item.text).join(' ') ?? ''
     return {
-      mode: 'live', code, ...stats, usedTools,
+      mode: 'live', code, requests: stats.requests, ...stats.latest, usedTools,
       reply: answer.trim().slice(0, 4000),
       stopReason: assistant?.message?.stopReason ?? null,
     }

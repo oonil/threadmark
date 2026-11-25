@@ -1,10 +1,13 @@
+import { EventEmitter } from 'node:events'
+import { PassThrough } from 'node:stream'
+import { SpritesClient, type Sprite } from '@fly/sprites'
 import { setTimeout } from 'node:timers/promises'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { createApp } from '../../src/app.js'
 import { openDatabase } from '../../src/db/client.js'
 import { migrateDatabase } from '../../src/db/migrate.js'
 import type { AgentRunner } from '../../src/modules/agents/agents.runner.js'
-import { createSpriteRunner } from '../../src/sprites/sprite-runner.js'
+import { createFlyAgentRunner, createSpriteRunner, recheckSpriteResult } from '../../src/sprites/sprite-runner.js'
 
 function setup() {
   const database = openDatabase(':memory:')
@@ -132,6 +135,63 @@ test('recovers queued work after restart and does not rerun an interrupted job',
     id: first.agentReply.id, status: 'error', runStatus: 'failed', body: expect.stringContaining('restarted'),
   }))
   expect(JSON.stringify(thread)).not.toContain('Secret from upstream')
+})
+
+test.each(['connection loss', 'backend restart'])('recovers a saved reply after %s without re-executing Pi', async (scenario) => {
+  const { boot, database } = setup()
+  const results = new Map<string, string>()
+  const execFile = vi.fn(async (_file: string, args: string[]) => {
+    const [, , , runId, operation] = args
+    if (operation === 'remove') {
+      expect(database.prepare('SELECT status FROM agent_runs WHERE id = ?').pluck().get(runId)).toBe('completed')
+      results.delete(runId)
+    }
+    return { stdout: results.get(runId) ?? '', stderr: '', exitCode: 0 }
+  })
+  const spawn = vi.fn((_file: string, args: string[]) => {
+    const command = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), close: vi.fn(),
+    })
+    command.stdin.once('finish', () => {
+      const runId = args[3]
+      results.set(runId, JSON.stringify({
+        version: 1, runId, code: 0, stopReason: 'stop', reply: 'Saved answer',
+        status: 200, failure: 'connector_stream_interrupted',
+      }))
+      if (scenario === 'connection loss') command.emit('error', new Error('Lost the exec stream'))
+    })
+    queueMicrotask(() => command.emit('spawn'))
+    return command
+  })
+  const sprite = { spawn, execFile, urlSettings: { auth: 'sprite' } } as unknown as Sprite
+  const lookup = vi.spyOn(SpritesClient.prototype, 'getSprite').mockResolvedValue(sprite)
+  onTestFinished(() => lookup.mockRestore())
+
+  const runner = () => createFlyAgentRunner('test-token', 'https://api.sprites.dev/v1/gateway/openrouter/test')
+  let app = boot(runner(), false, 'test-model')
+  const { base, messages, rootId } = await createThread(app)
+  const { agentReply } = await app.post(messages, { body: '@mock test', parentId: rootId })
+  if (scenario === 'backend restart') {
+    await vi.waitFor(() => expect(results.size).toBe(1))
+    app.stop()
+    app = boot(runner(), false, 'test-model')
+  }
+  await vi.waitFor(async () => {
+    const { messages: thread } = await app.get(`${messages}?parentId=${rootId}`)
+    expect(thread.filter((message: { body: string }) => message.body === 'Saved answer'))
+      .toEqual([expect.objectContaining({ id: agentReply.id, runStatus: 'completed' })])
+    const { runs } = await app.get(`${base}/notifications`)
+    expect(runs[0].steps).toContainEqual(expect.objectContaining({ stage: 'checking_sprite_result' }))
+    expect(results.size).toBe(0)
+  })
+  expect(spawn).toHaveBeenCalledTimes(1)
+})
+
+test('makes one final recovery check after the original deadline', async () => {
+  const read = vi.fn(async () => '')
+  const location = { runId: 'example-run1', spriteName: 'private-sprite', startedAt: Date.now() - 90_001 }
+  await expect(recheckSpriteResult(read, location)).rejects.toThrow('no final result could be recovered')
+  expect(read).toHaveBeenCalledTimes(1)
 })
 
 test('applies workspace, client, and Sprite limits while saving user messages', async () => {

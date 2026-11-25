@@ -102,7 +102,7 @@ type AgentRun = {
 };
 ```
 
-Run steps are ordered from earliest to latest. They report queue, Sprite, worker, connector, tool, and result events as applicable. Older runs may have no steps. Failed runs include the user-facing error. Steps omit prompts, credentials, thread content, and raw provider output.
+Run steps are ordered from earliest to latest. They report queue, Sprite, worker, connector, tool, and result events as applicable. On worker disconnect or backend restart, a recoverable run stays working while the backend checks its Sprite for a saved result. Rechecking does not submit the model request again. Older runs may have no steps. Failed runs include the user-facing error. Steps omit prompts, credentials, thread content, and raw provider output.
 
 ## Frontend routes (client side)
 | URL | Page |

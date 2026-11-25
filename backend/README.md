@@ -32,7 +32,7 @@ Create a Sprites API token for your Fly organization and put it in the ignored `
 
 Restart the backend, open **Agent Library**, and add **Mock** to the workspace. Post a note, then reply in its thread with `@mock Hi, what can you do?`. The thread and workspace Notifications show its run status. Post a second mention to verify that the same private `threadmark-` Sprite is reused. The worker installs under `~/.threadmark/` and uses a content-versioned filename. It sends your greeting through Pi and the configured Fly OpenRouter connector and returns the answer. Configure the connector and model as described below.
 
-SQLite stores the queue, each workspace's Sprite reservation, and run history. Use a single backend process for this milestone. On startup, queued runs resume and runs interrupted during execution are marked failed. The ten-Sprite cap applies to allocations in the database, so keep that database when reusing the same Fly organization.
+SQLite stores the queue, each workspace's Sprite reservation, and run history. Use a single backend process for this milestone. On startup, queued runs resume. For an interrupted run, Threadmark checks the same Sprite for a saved result without resubmitting the model request. If it finds a result, it updates the thread and run status together, then removes the saved result. The ten-Sprite cap applies to allocations in the database, so keep that database when reusing the same Fly organization.
 
 ## Maintain agent prompts
 

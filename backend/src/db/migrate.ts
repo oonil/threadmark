@@ -27,6 +27,9 @@ export function migrateDatabase(database: Database.Database) {
     if (!runColumns.some(({ name }) => name === 'steps_json')) {
       database.exec("ALTER TABLE agent_runs ADD COLUMN steps_json TEXT NOT NULL DEFAULT '[]'")
     }
+    if (!runColumns.some(({ name }) => name === 'started_at')) {
+      database.exec('ALTER TABLE agent_runs ADD COLUMN started_at INTEGER')
+    }
     const agentColumns = database.prepare<[], { name: string; notnull: number }>('PRAGMA table_info(agents)').all()
     if (agentColumns.some(({ name, notnull }) => name === 'library_slug' && notnull)) {
       database.exec('ALTER TABLE agents RENAME TO agents_legacy')

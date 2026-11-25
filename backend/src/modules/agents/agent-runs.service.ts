@@ -5,7 +5,7 @@ import type { MessagesService } from '../messages/messages.service.js'
 import type { WorkspacesService } from '../workspaces/workspaces.service.js'
 import type { AgentRunsRepository, RunExecution } from './agent-runs.repository.js'
 import type { AgentLibraryService } from './agent-library.service.js'
-import { AgentExecutionError, type AgentContext, type AgentRunner } from './agents.runner.js'
+import { AgentExecutionError, type AgentContext, type AgentRunner, type RunLocation } from './agents.runner.js'
 
 const limitWindowMs = 10 * 60 * 1000
 const workspaceLimit = 10
@@ -28,29 +28,38 @@ export function createAgentRunsService(
   }
 
   function finalize(run: { id: string; replyId: string }, status: 'completed' | 'failed', body: string) {
-    repository.transaction(() => {
-      if (repository.finish(run.id, status)) {
-        messages.finishAgentReply(run.replyId, status === 'completed' ? 'done' : 'error', body)
-        report(run.id, { stage: status })
-      }
+    return repository.transaction(() => {
+      if (!repository.finish(run.id, status)) return false
+      messages.finishAgentReply(run.replyId, status === 'completed' ? 'done' : 'error', body)
+      report(run.id, { stage: status })
+      return true
     })
   }
 
-  async function execute(run: RunExecution, runAgent: AgentRunner) {
+  async function settle(run: { id: string; replyId: string; agent: string }, location: RunLocation, action: () => Promise<string>) {
+    let status: 'completed' | 'failed' = 'completed'
+    let body: string
     try {
+      body = await action()
+    } catch (error) {
+      status = 'failed'
+      body = error instanceof AgentExecutionError ? error.message : 'The Sprite run failed.'
+      body += ` Mention @${run.agent} again to retry.`
+    }
+    if (!signal?.aborted && finalize(run, status, body)) {
+      void runner?.cleanup?.(location).catch(() => console.error('Could not remove the saved Sprite result.'))
+    }
+  }
+
+  function execute(run: RunExecution, runAgent: AgentRunner) {
+    const location = { runId: run.id, spriteName: run.spriteName, startedAt: run.startedAt }
+    return settle(run, location, () => {
       report(run.id, { stage: 'working' })
       const context = run.contextJson ? JSON.parse(run.contextJson) as AgentContext
         : messages.context(run.channelId, run.threadId, run.triggerId, run.request)
-      const reply = await runAgent({ agent: run.agent, spriteName: run.spriteName, basePrompt: run.basePrompt,
+      return runAgent({ ...location, agent: run.agent, basePrompt: run.basePrompt,
         mode: run.mode, model: run.model, context }, signal, (progress) => report(run.id, progress))
-      if (!signal?.aborted) finalize(run, 'completed', reply)
-    } catch (error) {
-      if (!signal?.aborted) finalize(run, 'failed', error instanceof AgentExecutionError
-        ? `${error.message} Mention @${run.agent} again to retry.`
-        : `The Sprite run failed. Mention @${run.agent} again to retry.`)
-    } finally {
-      schedule()
-    }
+    }).finally(schedule)
   }
 
   function schedule() {
@@ -68,14 +77,16 @@ export function createAgentRunsService(
     }, 0)
   }
 
-  repository.transaction(() => {
-    for (const run of repository.interrupted()) {
-      if (repository.finish(run.id, 'failed')) {
-        messages.finishAgentReply(run.replyId, 'error', 'The app restarted during the Sprite run. Mention the agent again to retry.')
-        report(run.id, { stage: 'failed' })
-      }
+  for (const run of repository.interrupted()) {
+    const recover = runner?.recover
+    if (!recover || run.startedAt === null) {
+      finalize(run, 'failed', 'The app restarted during the Sprite run. Mention the agent again to retry.')
+      continue
     }
-  })
+    const location = { runId: run.id, spriteName: run.spriteName, startedAt: run.startedAt }
+    void settle(run, location, () => recover(location, signal, (progress) => report(run.id, progress)))
+      .finally(schedule).catch(() => console.error('Could not persist the recovered agent result.'))
+  }
   schedule()
 
   return {

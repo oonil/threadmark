@@ -32,6 +32,7 @@ type Execution = {
   channelId: string
   threadId: string
   request: string
+  startedAt: number | null
 }
 
 export function createAgentRunsRepository(database: Database.Database) {
@@ -76,7 +77,7 @@ export function createAgentRunsRepository(database: Database.Database) {
     SELECT r.id, r.workspace_id AS workspaceId, r.trigger_message_id AS triggerId,
       r.reply_message_id AS replyId, r.agent, COALESCE(r.base_prompt, 'Return a deterministic mock thread reply.') AS basePrompt,
       r.mode, r.model, r.context_json AS contextJson, w.sprite_name AS spriteName, m.channel_id AS channelId,
-      m.parent_id AS threadId, m.body AS request
+      m.parent_id AS threadId, m.body AS request, r.started_at AS startedAt
     FROM agent_runs AS r
     JOIN workspaces AS w ON w.id = r.workspace_id
     JOIN messages AS m ON m.id = r.trigger_message_id
@@ -85,12 +86,13 @@ export function createAgentRunsRepository(database: Database.Database) {
     )
     ORDER BY r.rowid LIMIT 1
   `)
-  const claim = database.prepare<[string]>("UPDATE agent_runs SET status = 'working' WHERE id = ? AND status = 'queued'")
+  const claim = database.prepare<[number, string]>("UPDATE agent_runs SET status = 'working', started_at = ? WHERE id = ? AND status = 'queued'")
   const finish = database.prepare<['completed' | 'failed', string]>(
     "UPDATE agent_runs SET status = ? WHERE id = ? AND status = 'working'",
   )
-  const interrupted = database.prepare<[], { id: string; replyId: string }>(
-    "SELECT id, reply_message_id AS replyId FROM agent_runs WHERE status = 'working'",
+  const interrupted = database.prepare<[], { id: string; replyId: string; agent: string; spriteName: string; startedAt: number | null }>(
+    "SELECT r.id, r.reply_message_id AS replyId, r.agent, w.sprite_name AS spriteName, r.started_at AS startedAt " +
+    "FROM agent_runs r JOIN workspaces w ON w.id = r.workspace_id WHERE r.status = 'working'",
   )
 
   return {
@@ -106,7 +108,8 @@ export function createAgentRunsRepository(database: Database.Database) {
     ),
     next: () => database.transaction(() => {
       const job = next.get()
-      return job && claim.run(job.id).changes ? job : undefined
+      const startedAt = Date.now()
+      return job && claim.run(startedAt, job.id).changes ? { ...job, startedAt } : undefined
     }).immediate(),
     finish: (id: string, status: 'completed' | 'failed') => finish.run(status, id).changes,
     interrupted: () => interrupted.all(),

@@ -13,12 +13,16 @@ const piResultSchema = z.object({
   version: z.literal(1), runId: z.string(),
   reply: z.string().max(4_000), status: z.number().int().min(100).max(599).nullable(), failure: z.string().nullable(),
   code: z.number().nullable(), stopReason: z.string().nullable(),
+  artifact: z.object({
+    filename: z.string().max(180).regex(/^[^\x2f\x5c\p{Cc}\p{Cs}]+\.(txt|md|csv)$/iu),
+    text: z.string().refine(text => Buffer.byteLength(text) <= 64 * 1024),
+  }).optional(),
 })
 type Report = (progress: RunProgress) => void
 const eventPrefix = 'threadmark-event '
 const workerEvent = z.object({
   stage: z.enum(['pi_started', 'model_requested', 'model_responded', 'read_thread', 'list_saved_links',
-    'reading_saved_page', 'read_saved_page', 'saved_page_failed', 'pi_finished', 'pi_start_failed', 'connector_timeout', 'connector_stream_interrupted', 'connector_unreachable', 'invalid_model_request', 'request_limit']),
+    'reading_saved_page', 'read_saved_page', 'list_attachments', 'read_attachment', 'write_attachment', 'saved_page_failed', 'pi_finished', 'pi_start_failed', 'connector_timeout', 'connector_stream_interrupted', 'connector_unreachable', 'invalid_model_request', 'request_limit']),
   statusCode: z.number().int().min(100).max(599).optional(),
 })
 const resultPath = `
@@ -65,12 +69,12 @@ try {
   await rename(temporary, file)
 }
 const worker = await import(pathToFileURL(file).href)
-const { code, stopReason, reply, status, failure } = await worker.runPiTask(
+const { code, stopReason, reply, status, failure, artifact } = await worker.runPiTask(
   payload, event => console.error(${JSON.stringify(eventPrefix)} + JSON.stringify(event)),
-).catch(() => ({ code: null, stopReason: null, reply: '', status: null, failure: 'worker_failed' }))
+).catch(() => ({ code: null, stopReason: null, reply: '', status: null, failure: 'worker_failed', artifact: undefined }))
 const completed = code === 0 && stopReason === 'stop' && Boolean(reply)
 const result = JSON.stringify({
-  version: 1, runId, code, stopReason, status, failure, reply: completed ? reply : '',
+  version: 1, runId, code, stopReason, status, failure, reply: completed ? reply : '', artifact: completed ? artifact : undefined,
 })
 await mkdir(resultDir, { recursive: true, mode: 0o700 })
 const temporary = resultPath + '.' + process.pid + '.tmp'
@@ -124,7 +128,7 @@ function runWorker(sprite: Sprite, location: RunLocation, payload: string, signa
     })
     command.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       output += chunk
-      if (output.length > 32_000) fail()
+      if (output.length > 500_000) fail()
     })
     let stderr = ''
     command.stderr.setEncoding('utf8').on('data', (chunk: string) => {
@@ -181,7 +185,9 @@ export async function recheckSpriteResult(
 }
 
 function completedReply(result: z.infer<typeof piResultSchema>) {
-  if (result.code === 0 && result.stopReason === 'stop' && result.reply.trim()) return result.reply
+  if (result.code === 0 && result.stopReason === 'stop' && result.reply.trim()) {
+    return result.artifact ? { reply: result.reply, artifact: result.artifact } : result.reply
+  }
   if (result.failure === 'openrouter_key_limit') throw new AgentExecutionError('OpenRouter rejected the connector key’s spending limit.')
   if (result.failure === 'openrouter_training_policy') throw new AgentExecutionError('OpenRouter blocked this provider under your privacy settings.')
   if (result.failure === 'worker_failed') throw new AgentExecutionError('The Sprite worker failed before Pi produced an answer.')
@@ -214,7 +220,7 @@ export function createFlyAgentRunner(token: string, openAIBaseUrl?: string): Age
     signal?.throwIfAborted()
     if (sprite.urlSettings?.auth !== 'sprite') throw new Error('Expected a private Sprite')
     const result = await sprite.execFile('node', ['--input-type=module', '-e', resultCommand, location.runId, operation], {
-      signal, maxBuffer: 32_000,
+      signal, maxBuffer: 500_000,
     })
     if (result.exitCode !== 0) throw new Error('Could not access the saved Sprite result')
     return result.stdout.toString()

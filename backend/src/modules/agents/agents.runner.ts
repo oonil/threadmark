@@ -1,9 +1,13 @@
-import type { RunProgress } from '../../shared/types.js'
+import type { Attachment, RunProgress } from '../../shared/types.js'
+
+export type AgentArtifact = { filename: string; text: string }
+export type AgentResult = string | { reply: string; artifact: AgentArtifact }
 
 export type AgentContext = {
   root: string
   recent: string[]
   request: string
+  attachments?: (Attachment & { url: string })[]
 }
 
 export type RunLocation = { runId: string; spriteName: string; startedAt: number | null }
@@ -15,8 +19,8 @@ export type AgentRunner = ((input: RunLocation & {
   mode: string
   model?: string | null
   context: AgentContext
-}, signal?: AbortSignal, report?: (progress: RunProgress) => void) => Promise<string>) & {
-  recover?: (run: RunLocation, signal?: AbortSignal, report?: (progress: RunProgress) => void) => Promise<string>
+}, signal?: AbortSignal, report?: (progress: RunProgress) => void) => Promise<AgentResult>) & {
+  recover?: (run: RunLocation, signal?: AbortSignal, report?: (progress: RunProgress) => void) => Promise<AgentResult>
   cleanup?: (run: RunLocation) => Promise<void>
 }
 

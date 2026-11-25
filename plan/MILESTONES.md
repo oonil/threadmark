@@ -117,6 +117,10 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 
 ---
 
+## Hacksgiving follow-up: File attachments
+
+- Add private Tigris storage, workspace-scoped attachment access, and Pi read and write tools. Verify the file-to-agent-to-file demo.
+
 ## M6: Deploy on Fly (about 2 hours)
 **ORCH** (root files), BE helps with static serving.
 - Hono serves `frontend/dist` with SPA fallback for non-`/api` routes.

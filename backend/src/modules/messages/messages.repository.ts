@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { AgentMode, AgentReplyMeta, Message, RunStatus } from '../../shared/types.js'
+import type { AgentMode, AgentReplyMeta, Attachment, Message, RunStatus } from '../../shared/types.js'
 
 type MessageRow = Omit<Message, 'runStatus' | 'runMode' | 'meta'> & { runStatus: RunStatus | null; runMode: AgentMode | null; metaJson: string | null }
 
@@ -16,6 +16,9 @@ export function createMessagesRepository(database: Database.Database) {
     WHERE m.channel_id = ? AND m.parent_id IS ? AND m.deleted_at IS NULL
     ORDER BY m.created_at, m.rowid
   `)
+  const attachments = database.prepare<[string], Attachment>(
+    "SELECT id, filename, size FROM files WHERE message_id = ? AND state = 'ready' ORDER BY rowid",
+  )
   const insert = database.prepare(`
     INSERT INTO messages (id, channel_id, parent_id, author, body, status, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -44,6 +47,10 @@ export function createMessagesRepository(database: Database.Database) {
     list: (channelId: string, parentId: string | null): Message[] =>
       list.all(channelId, parentId).map(({ runStatus, runMode, metaJson, ...message }) => ({
         ...message,
+        ...(() => {
+          const files = attachments.all(message.id)
+          return files.length ? { attachments: files } : {}
+        })(),
         ...(runStatus && runMode ? { runStatus, runMode } : {}),
         ...(metaJson ? { meta: JSON.parse(metaJson) as AgentReplyMeta } : {}),
       })),

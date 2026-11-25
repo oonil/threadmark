@@ -75,3 +75,21 @@ BEFORE DELETE ON channels WHEN OLD.name = 'unsorted'
 BEGIN
   SELECT RAISE(ABORT, 'The unsorted channel cannot be deleted');
 END;
+
+CREATE TABLE IF NOT EXISTS files (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+  channel_id TEXT NOT NULL REFERENCES channels(id),
+  message_id TEXT REFERENCES messages(id),
+  storage_key TEXT NOT NULL UNIQUE,
+  filename TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  uploader TEXT NOT NULL CHECK (uploader IN ('user', 'agent')),
+  state TEXT NOT NULL CHECK (state IN ('pending', 'ready', 'discarded')),
+  client_hash TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS files_by_message ON files (message_id);
+CREATE INDEX IF NOT EXISTS files_by_workspace ON files (workspace_id, created_at);
+CREATE INDEX IF NOT EXISTS files_by_client ON files (client_hash, created_at);

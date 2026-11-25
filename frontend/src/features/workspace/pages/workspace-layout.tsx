@@ -35,7 +35,7 @@ export function WorkspaceLayout() {
 
   return (
     <SidebarProvider key={workspaceKey} open style={sidebarStyle} className="h-dvh min-h-0 flex-col overflow-hidden">
-      <WorkspaceFrame workspaceKey={workspaceKey} channels={query.data.channels} agents={query.data.agents} />
+      <WorkspaceFrame workspaceKey={workspaceKey} channels={query.data.channels} agents={query.data.agents} filesEnabled={query.data.filesEnabled} />
     </SidebarProvider>
   )
 }

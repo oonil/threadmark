@@ -12,6 +12,11 @@ import { createChannelsController } from './modules/channels/channels.controller
 import { createChannelsRepository } from './modules/channels/channels.repository.js'
 import { createChannelsRoutes } from './modules/channels/channels.routes.js'
 import { createChannelsService } from './modules/channels/channels.service.js'
+import { createFilesController } from './modules/files/files.controller.js'
+import { createFilesRepository } from './modules/files/files.repository.js'
+import { createFilesRoutes } from './modules/files/files.routes.js'
+import { createFilesService } from './modules/files/files.service.js'
+import type { FileStorage } from './modules/files/files.storage.js'
 import { healthRoutes } from './modules/health/health.routes.js'
 import { createMessagesController } from './modules/messages/messages.controller.js'
 import { createMessagesRepository } from './modules/messages/messages.repository.js'
@@ -24,6 +29,7 @@ import { createWorkspacesService } from './modules/workspaces/workspaces.service
 import { handleError, notFound } from './shared/error-handler.js'
 
 export function createApp(database: Database.Database, options: {
+  storage?: FileStorage
   agentRunner?: AgentRunner
   piModel?: string
   signal?: AbortSignal
@@ -33,14 +39,16 @@ export function createApp(database: Database.Database, options: {
   const workspaces = createWorkspacesService(createWorkspacesRepository(database), channels)
   const messages = createMessagesService(createMessagesRepository(database))
   const library = createAgentLibraryService(createAgentLibraryRepository(database), Boolean(options.agentRunner), options.piModel)
-  const runs = createAgentRunsService(createAgentRunsRepository(database), messages, workspaces, library, options.agentRunner, options.signal, options.piModel)
-  const workspaceController = createWorkspacesController(workspaces, channels, library.installed)
+  const files = createFilesService(createFilesRepository(database), options.storage, options.signal)
+  const runs = createAgentRunsService(createAgentRunsRepository(database), messages, workspaces, library, files, options.agentRunner, options.signal, options.piModel)
+  const workspaceController = createWorkspacesController(workspaces, channels, library.installed, files.enabled)
 
   const workspace = new Hono<WorkspaceEnv>()
     .use('*', resolveWorkspace(workspaces))
     .route('/', getWorkspaceRoutes(workspaceController))
     .route('/', createChannelsRoutes(createChannelsController(channels)))
     .route('/', createMessagesRoutes(createMessagesController(messages, runs, options.trustFlyProxy ?? false), channels))
+    .route('/', createFilesRoutes(createFilesController(files, options.trustFlyProxy ?? false), channels))
     .route('/', createAgentRunsRoutes(runs))
     .route('/', createAgentLibraryRoutes(library))
 

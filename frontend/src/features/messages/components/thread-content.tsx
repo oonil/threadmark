@@ -6,10 +6,11 @@ import { Composer } from './composer'
 import { MessageItem } from './message-item'
 import { MessageList } from './message-list'
 
-export function ThreadContent({ workspaceKey, root, agents, onRootDeleted }: {
+export function ThreadContent({ workspaceKey, root, agents, filesEnabled, onRootDeleted }: {
   workspaceKey: string
   root: Message
   agents: AgentInfo[]
+  filesEnabled?: boolean
   onRootDeleted: () => void
 }) {
   const replies = useMessages(workspaceKey, root.channelId, root.id)
@@ -26,7 +27,7 @@ export function ThreadContent({ workspaceKey, root, agents, onRootDeleted }: {
       {replies.data && <>
         <MessageList workspaceKey={workspaceKey} messages={replies.data.messages} agents={agents}
           threadReplyCount={replies.data.messages.length} empty="No replies yet." />
-        <Composer workspaceKey={workspaceKey} channelId={root.channelId} parentId={root.id} agents={agents} />
+        <Composer workspaceKey={workspaceKey} channelId={root.channelId} parentId={root.id} agents={agents} filesEnabled={filesEnabled} />
       </>}
     </>
   )

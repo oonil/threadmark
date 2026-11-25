@@ -1,3 +1,5 @@
+export type Attachment = { id: string; filename: string; size: number }
+
 export type AgentReplyMeta = { sprite: string; model: string; durationMs: number }
 
 export type Message = {
@@ -11,6 +13,7 @@ export type Message = {
   runStatus?: AgentRunStatus
   runMode?: AgentRunMode
   meta?: AgentReplyMeta | null
+  attachments?: Attachment[]
   replyCount: number
 }
 
@@ -35,4 +38,4 @@ export type ChannelInput = { name: string; description?: string }
 export type AgentInfo = { name: string; displayName: string; description: string; available?: boolean; mode?: AgentRunMode }
 export type CreateAgentInput = Pick<AgentInfo, 'name' | 'displayName' | 'description'> & { basePrompt: string }
 export type AgentTemplate = { name: string; displayName: string; description: string; installed: boolean }
-export type Workspace = { channels: Channel[]; agents: AgentInfo[] }
+export type Workspace = { channels: Channel[]; agents: AgentInfo[]; filesEnabled?: boolean }

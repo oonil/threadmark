@@ -6,6 +6,12 @@ const envSchema = z.object({
   SPRITES_API_TOKEN: z.string().trim().optional(),
   OPENAI_BASE_URL: z.string().trim().optional(),
   OPENAI_MODEL: z.string().trim().default('gpt-6-luna'),
+  BUCKET_NAME: z.string().trim().optional(),
+  AWS_ENDPOINT_URL_S3: z.string().trim().default('https://t3.storage.dev'),
+  AWS_REGION: z.string().trim().default('auto'),
+  AWS_ACCESS_KEY_ID: z.string().trim().optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().trim().optional(),
+  TIGRIS_DIRECT_UPLOADS: z.enum(['true', 'false']).default('false'),
   FLY_APP_NAME: z.string().optional(),
 })
 

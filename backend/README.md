@@ -67,3 +67,11 @@ With `SPRITES_API_TOKEN`, `OPENAI_BASE_URL`, and `OPENAI_MODEL` configured, rest
 Workspace, channel, and message routes call controllers, controllers call services, and services call repositories. Repositories contain SQL. Services enforce business rules and use other modules through their services. Shared errors, validation, and contract types are in `src/shared/`.
 
 Run `npm run typecheck`, `npm test`, and `npm run build` from `backend/` to verify the backend.
+
+### File attachments with Tigris
+
+Set the private bucket name in `BUCKET_NAME` and configure the AWS variables from `.env.example`. Keep the AWS credentials in the backend environment or Fly secrets. With no bucket credentials the composer stays in text mode.
+
+Uploads use the bounded backend path by default. To enable browser PUTs, configure Tigris CORS for the frontend origin with method PUT and allowed request headers `If-None-Match` and `Content-Type`. Verify the browser can upload an exact-size file and confirm that different sizes, overwrites, and expired URLs are rejected. Then set `TIGRIS_DIRECT_UPLOADS=true` in the backend environment. Downloads use signed Tigris URLs in either mode.
+
+Users can save up to three files per message, each 5 MiB or less. Pi can read UTF-8 TXT, Markdown, and CSV attachments in the current thread and return one small text file with its reply.

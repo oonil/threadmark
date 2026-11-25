@@ -5,12 +5,13 @@ import { ErrorState } from '@/components/layout/error-state'
 import type { AgentInfo, Message } from '@/types/contract'
 import { ThreadContent } from './thread-content'
 
-export function ThreadPanel({ workspaceKey, root, closePath, channelName, agents }: {
+export function ThreadPanel({ workspaceKey, root, closePath, channelName, agents, filesEnabled }: {
   workspaceKey: string
   root?: Message
   closePath: string
   channelName: string
   agents: AgentInfo[]
+  filesEnabled?: boolean
 }) {
   const navigate = useNavigate()
   useEffect(() => {
@@ -35,7 +36,7 @@ export function ThreadPanel({ workspaceKey, root, closePath, channelName, agents
           <X aria-hidden className="size-4" />
         </Link>
       </header>
-      {root ? <ThreadContent key={root.id} workspaceKey={workspaceKey} root={root} agents={agents} onRootDeleted={() => void navigate(closePath, { replace: true })} /> :
+      {root ? <ThreadContent key={root.id} workspaceKey={workspaceKey} root={root} agents={agents} filesEnabled={filesEnabled} onRootDeleted={() => void navigate(closePath, { replace: true })} /> :
         <ErrorState className="p-6">Thread not found.</ErrorState>}
     </aside>
   )

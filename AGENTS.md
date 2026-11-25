@@ -21,7 +21,7 @@ Read `backend/AGENTS.md` or `frontend/AGENTS.md` before working in that folder.
 - Frontend feature APIs use the shared HTTP client. Hooks own TanStack Query keys and cache behavior. Components and pages use hooks, and cross-feature imports go through each feature's `index.ts`. Keep generated shadcn primitives in `components/ui/` and shared layout components in `components/layout/`.
 
 ## Hard rules
-1. **Fly.io only.** App on Fly Machines, SQLite on a Fly Volume, agents on Fly Sprites, LLM through the Fly OpenAI connector. No other hosting, databases, queues, auth providers or SaaS. Keep dependencies minimal.
+1. **Fly.io only.** App on Fly Machines, SQLite on a Fly Volume, agents on Fly Sprites, LLM through the Fly OpenAI connector. Use a private Tigris bucket for attachments. No other hosting, databases, queues, auth providers or SaaS. Keep dependencies minimal.
 2. **No secrets in the Sprite or in git.** Never commit `.env`. Never log workspace keys.
 3. **Folder ownership.** A backend subagent edits only `backend/`. A frontend subagent edits only `frontend/`. Only the orchestrator edits `plan/` and root files.
 4. **The contract is law.** `plan/API-CONTRACT.md` defines every endpoint and type. If it is wrong or incomplete, stop and report. Do not improvise API changes.

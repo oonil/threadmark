@@ -3,6 +3,7 @@ export const errorStatuses = {
   NOT_FOUND: 404,
   RATE_LIMITED: 429,
   INTERNAL: 500,
+  UNAVAILABLE: 503,
 } as const
 
 export class AppError extends Error {

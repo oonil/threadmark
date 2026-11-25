@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
 import { createId } from '../../shared/ids.js'
 import type { AgentReplyMeta, RunProgress } from '../../shared/types.js'
+import type { FilesService } from '../files/files.service.js'
 import type { MessagesService } from '../messages/messages.service.js'
 import type { WorkspacesService } from '../workspaces/workspaces.service.js'
 import type { AgentRunsRepository, RunExecution } from './agent-runs.repository.js'
 import type { AgentLibraryService } from './agent-library.service.js'
-import { AgentExecutionError, type AgentContext, type AgentRunner, type RunLocation } from './agents.runner.js'
+import { AgentExecutionError, type AgentContext, type AgentResult, type AgentRunner, type RunLocation } from './agents.runner.js'
 
 const limitWindowMs = 10 * 60 * 1000
 const workspaceLimit = 10
@@ -17,6 +18,7 @@ export function createAgentRunsService(
   messages: MessagesService,
   workspaces: WorkspacesService,
   library: AgentLibraryService,
+  files: FilesService,
   runner?: AgentRunner,
   signal?: AbortSignal,
   piModel?: string,
@@ -27,20 +29,30 @@ export function createAgentRunsService(
     if (!signal?.aborted) repository.appendStep(id, { ...progress, createdAt: new Date().toISOString() })
   }
 
-  function finalize(run: { id: string; replyId: string }, status: 'completed' | 'failed', body: string, meta?: AgentReplyMeta) {
+  function finalize(run: { id: string; replyId: string; workspaceId: string; channelId: string }, status: 'completed' | 'failed', body: string, meta?: AgentReplyMeta, artifactId?: string) {
     return repository.transaction(() => {
       if (!repository.finish(run.id, status)) return false
       messages.finishAgentReply(run.replyId, status === 'completed' ? 'done' : 'error', body, meta)
+      if (artifactId) files.attach(run.workspaceId, run.channelId, run.replyId, [artifactId])
       report(run.id, { stage: status })
       return true
     })
   }
 
-  async function settle(run: { id: string; replyId: string; agent: string; model: string | null }, location: RunLocation, action: () => Promise<string>) {
+  async function settle(run: { id: string; replyId: string; agent: string; model: string | null; workspaceId: string; channelId: string }, location: RunLocation, action: () => Promise<AgentResult>) {
     let status: 'completed' | 'failed' = 'completed'
     let body: string
+    let artifactId: string | undefined
     try {
-      body = await action()
+      const result = await action()
+      body = typeof result === 'string' ? result : result.reply
+      if (typeof result !== 'string' && !signal?.aborted) {
+        try {
+          artifactId = await files.saveArtifact(run.workspaceId, run.channelId, run.id, result.artifact)
+        } catch {
+          throw new AgentExecutionError('The agent finished, but its file could not be saved.')
+        }
+      }
     } catch (error) {
       status = 'failed'
       body = error instanceof AgentExecutionError ? error.message : 'The Sprite run failed.'
@@ -49,19 +61,20 @@ export function createAgentRunsService(
     const meta = status === 'completed' && run.model && location.spriteName && location.startedAt !== null
       ? { sprite: location.spriteName, model: run.model, durationMs: Math.max(0, Date.now() - location.startedAt) }
       : undefined
-    if (!signal?.aborted && finalize(run, status, body, meta)) {
+    if (!signal?.aborted && finalize(run, status, body, meta, artifactId)) {
       void runner?.cleanup?.(location).catch(() => console.error('Could not remove the saved Sprite result.'))
     }
   }
 
   function execute(run: RunExecution, runAgent: AgentRunner) {
     const location = { runId: run.id, spriteName: run.spriteName, startedAt: run.startedAt }
-    return settle(run, location, () => {
+    return settle(run, location, async () => {
       report(run.id, { stage: 'working' })
       const context = run.contextJson ? JSON.parse(run.contextJson) as AgentContext
         : messages.context(run.channelId, run.threadId, run.triggerId, run.request)
+      const attachments = await files.agentInputs(run.workspaceId, run.channelId, run.threadId)
       return runAgent({ ...location, agent: run.agent, basePrompt: run.basePrompt,
-        mode: run.mode, model: run.model, context }, signal, (progress) => report(run.id, progress))
+        mode: run.mode, model: run.model, context: attachments === undefined ? context : { ...context, attachments } }, signal, (progress) => report(run.id, progress))
     }).finally(schedule)
   }
 
@@ -94,11 +107,12 @@ export function createAgentRunsService(
 
   return {
     notifications: repository.notifications,
-    post(workspaceId: string, channelId: string, parentId: string | null, body: string, clientAddress: string) {
+    post(workspaceId: string, channelId: string, parentId: string | null, body: string, clientAddress: string, fileIds: string[] = []) {
       const agent = parentId ? library.mentioned(workspaceId, body) : undefined
-      if (!agent) return { message: messages.create(channelId, parentId, body), agentReply: null }
       const response = repository.transaction(() => {
         const message = messages.create(channelId, parentId, body)
+        if (fileIds.length) message.attachments = files.attach(workspaceId, channelId, message.id, fileIds)
+        if (!agent) return { message, agentReply: null }
         const clientHash = createHash('sha256').update(clientAddress).digest('hex')
         const since = new Date(Date.now() - limitWindowMs).toISOString()
         let problem: string | undefined

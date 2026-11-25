@@ -28,11 +28,11 @@ export function createMessagesController(messages: MessagesService, runs: AgentR
       return context.json({ messages: messages.list(context.req.param('channelId'), parentId) })
     },
     create(context: Context<WorkspaceEnv, '/channels/:channelId/messages', CreateMessageInput>) {
-      const { body, parentId } = context.req.valid('json')
+      const { body, parentId, fileIds } = context.req.valid('json')
       const flyAddress = trustFlyProxy ? context.req.header('Fly-Client-IP') : undefined
       return context.json(runs.post(
         context.get('workspaceId'), context.req.param('channelId'), parentId ?? null, body,
-        flyAddress || socketAddress(context) || 'local',
+        flyAddress || socketAddress(context) || 'local', fileIds,
       ), 201)
     },
   }

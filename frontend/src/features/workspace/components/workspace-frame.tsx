@@ -14,10 +14,11 @@ import { WorkspaceMenu } from './workspace-menu'
 
 export type WorkspaceContext = ChannelOutletContext & { onCreate: () => void }
 
-export function WorkspaceFrame({ workspaceKey, channels, agents }: {
+export function WorkspaceFrame({ workspaceKey, channels, agents, filesEnabled }: {
   workspaceKey: string
   channels: Channel[]
   agents: AgentInfo[]
+  filesEnabled?: boolean
 }) {
   const [createOpen, setCreateOpen] = useState(false)
   const { isMobile, setOpenMobile } = useSidebar()
@@ -78,7 +79,7 @@ export function WorkspaceFrame({ workspaceKey, channels, agents }: {
             <WorkspaceAgents workspaceKey={workspaceKey} agents={agents} onSelect={() => setOpenMobile(false)} />
           </div>
         </Sidebar>
-        <Outlet context={{ workspaceKey, channels, agents, onCreate: openCreate, onChannelUpdated: cacheChannel, onChannelDeleted } satisfies WorkspaceContext} />
+        <Outlet context={{ workspaceKey, channels, agents, filesEnabled, onCreate: openCreate, onChannelUpdated: cacheChannel, onChannelDeleted } satisfies WorkspaceContext} />
       </div>
       <NewChannelDialog workspaceKey={workspaceKey} open={createOpen} onOpenChange={setCreateOpen} onCreated={onCreated} />
     </>

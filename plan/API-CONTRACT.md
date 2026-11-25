@@ -7,7 +7,7 @@ If you need to change anything here, stop and tell the orchestrator. Do not chan
 - IDs are short random strings (nanoid, 12 chars). Timestamps are ISO 8601 strings (UTC).
 - Workspace `key` is 24+ random URL-safe characters. Never log it. Never return it from any list endpoint.
 - Errors always look like: `{ "error": { "code": "NOT_FOUND", "message": "..." } }`
-  Codes: `BAD_REQUEST` (400), `NOT_FOUND` (404), `RATE_LIMITED` (429), `INTERNAL` (500).
+  Codes: `BAD_REQUEST` (400), `NOT_FOUND` (404), `RATE_LIMITED` (429), `INTERNAL` (500), `UNAVAILABLE` (503).
 - An unknown workspace key returns 404 `NOT_FOUND` on every `/api/w/:key/...` route.
 
 ## Types
@@ -24,6 +24,7 @@ type Message = {
   runStatus?: "queued" | "working" | "completed" | "failed";
   runMode?: "mock" | "pi";
   meta?: { sprite: string; model: string; durationMs: number } | null;
+  attachments?: { id: string; filename: string; size: number }[];
   replyCount: number;           // number of thread replies (0 for replies themselves)
 };
 
@@ -76,12 +77,20 @@ Query: `parentId` (optional). All message endpoints return 404 `NOT_FOUND` if th
 `200 { "messages": Message[] }`
 
 ### POST /api/w/:key/channels/:channelId/messages
-Body: `{ "body": string, "parentId"?: string }` (body 1 to 8000 chars).
+Body: `{ "body": string, "parentId"?: string, "fileIds"?: string[] }` (body up to 8000 chars).
 `201 { "message": Message, "agentReply": Message | null }`
 - Without Sprites configuration, an explicit mention of an installed agent in a thread reply saves the user message and returns an agent reply with a setup error and a failed run. No Sprite is allocated.
 
 ### DELETE /api/w/:key/channels/:channelId/messages/:messageId
 Body: none. Returns 204 and hides the message. Deleting a top-level message hides its entire thread. Deleting a reply removes it from the thread and its reply count. A missing or hidden message, or one outside the channel, returns 404 `NOT_FOUND`.
+
+### Attachments
+- POST /api/w/:key/channels/:channelId/files accepts { filename, size } and returns 201 { id, uploadUrl, headers, direct }. PUT the raw bytes at uploadUrl within five minutes.
+- PUT /api/w/:key/channels/:channelId/files/:fileId accepts the raw bytes and returns 204 in bounded backend mode.
+- POST /api/w/:key/channels/:channelId/files/:fileId/complete checks storage and returns 200 { id, filename, size }.
+- DELETE /api/w/:key/channels/:channelId/files/:fileId discards an unattached upload and returns 204.
+- GET /api/w/:key/channels/:channelId/files/:fileId/download redirects with 302 to a short-lived attachment download for visible messages. Hidden or out-of-scope files return 404.
+- Message creation accepts up to three distinct ready file IDs in fileIds. An empty body requires an attachment. Workspace details include optional filesEnabled when storage is configured. Unavailable storage returns 503 UNAVAILABLE.
 
 ### Agent runs (M4)
 
@@ -90,7 +99,7 @@ Body: none. Returns 204 and hides the message. Deleting a top-level message hide
 - When Sprites are configured, an explicit, case-insensitive `@mock` in a thread reply triggers an installed Mock run inside a real private Fly Sprite. The built-in Mock agent sends the reply to Pi with the configured model and saves Pi’s answer. It uses a short, direct-answer prompt for quick end-to-end checks. Pi can read public HTML and plain-text pages linked in the current thread through its read-only page tool. Unknown mentions and top-level messages are saved as text.
 - The user message, agent reply, and queued run are saved atomically. `agentReply` uses the same thread root as the user reply. A rate limit or Sprite cap preserves the user message and creates a failed run and an error reply.
 - `runStatus` is `queued` or `working` while the agent message is pending, `completed` when it is done, or `failed` on error. Agent replies carry `runMode: "mock"` or `"pi"`. Clients poll every 2 seconds while a displayed run is active.
-- A workspace starts with no installed agents. Resolve the first installed mention in a thread reply. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenAI connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread or list its saved URLs. Page fetching is deferred.
+- A workspace starts with no installed agents. Resolve the first installed mention in a thread reply. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenAI connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread, fetch saved public pages, and read or create text attachments when storage is configured.
 
 ### GET /api/w/:key/notifications
 

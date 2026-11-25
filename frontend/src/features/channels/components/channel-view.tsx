@@ -10,11 +10,12 @@ import { cn } from '@/lib/utils'
 import type { AgentInfo, Channel } from '@/types/contract'
 import { EditChannelDialog } from './edit-channel-dialog'
 
-export function ChannelView({ workspaceKey, channel, messageId, agents, onUpdated, onDeleted }: {
+export function ChannelView({ workspaceKey, channel, messageId, agents, filesEnabled, onUpdated, onDeleted }: {
   workspaceKey: string
   channel: Channel
   messageId?: string
   agents: AgentInfo[]
+  filesEnabled?: boolean
   onDeleted: () => void
   onUpdated: (channel: Channel) => void
 }) {
@@ -55,11 +56,11 @@ export function ChannelView({ workspaceKey, channel, messageId, agents, onUpdate
             hint={agents.length ? `Paste a link or write a note. Mention @${agents[0].name} in a thread reply.` : 'Paste a link or write a note.'}
             agents={agents} getThreadLink={(message) => threadPath(workspaceKey, channel.id, message.id)} />
           <Composer workspaceKey={workspaceKey} channelId={channel.id} channelName={channel.name}
-            agents={agents} />
+            agents={agents} filesEnabled={filesEnabled} />
         </>}
       </main>
       {focusThread && <ThreadPanel workspaceKey={workspaceKey} root={root} closePath={channelPath(workspaceKey, channel.id)}
-        channelName={channel.name} agents={agents} />}
+        channelName={channel.name} agents={agents} filesEnabled={filesEnabled} />}
     </div>
   )
 }

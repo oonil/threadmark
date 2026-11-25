@@ -8,10 +8,11 @@ export function createWorkspacesController(
   workspaces: WorkspacesService,
   channels: ChannelsService,
   listAgents: (workspaceId: string) => AgentInfo[],
+  filesEnabled = false,
 ) {
   return {
     create: (context: Context) => context.json(workspaces.create(), 201),
     get: (context: Context<WorkspaceEnv>) =>
-      context.json({ channels: channels.list(context.get('workspaceId')), agents: listAgents(context.get('workspaceId')) }),
+      context.json({ channels: channels.list(context.get('workspaceId')), agents: listAgents(context.get('workspaceId')), ...(filesEnabled ? { filesEnabled } : {}) }),
   }
 }

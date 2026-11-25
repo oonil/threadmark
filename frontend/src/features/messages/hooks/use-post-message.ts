@@ -8,7 +8,7 @@ export function usePostMessage(key: string, channelId: string, parentId?: string
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (body: string) => postMessage(key, channelId, body, parentId),
+    mutationFn: ({ body, fileIds }: { body: string; fileIds?: string[] }) => postMessage(key, channelId, body, parentId, fileIds),
     onSuccess: async ({ message, agentReply }) => {
       const listKey = messagesKeys.list(key, channelId, parentId)
       await queryClient.cancelQueries({ queryKey: listKey })

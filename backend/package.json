@@ -15,6 +15,8 @@
     "spike:pi": "node scripts/pi-spike.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1177.0",
+    "@aws-sdk/s3-request-presigner": "^3.1177.0",
     "@fly/sprites": "^0.2.5",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.7.6",

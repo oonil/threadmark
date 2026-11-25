@@ -1,5 +1,5 @@
 import { Send } from 'lucide-react'
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -15,12 +15,15 @@ function findMention(body: string, cursor: number) {
   return match ? { query: match[1], start: cursor - match[1].length - 1 } : null
 }
 
-export function ComposerField({ agents = [], channelName, reply = false, pending = false, error, onSend }: {
+export function ComposerField({ agents = [], channelName, reply = false, pending = false, error, onSend, hasAttachments, attachmentPicker, attachmentPreview }: {
   agents?: AgentInfo[]
   channelName?: string
   reply?: boolean
   pending?: boolean
   error?: string
+  hasAttachments?: boolean
+  attachmentPicker?: ReactNode
+  attachmentPreview?: ReactNode
   onSend: (body: string, clear: () => void) => void
 }) {
   const [body, setBody] = useState('')
@@ -37,7 +40,7 @@ export function ComposerField({ agents = [], channelName, reply = false, pending
   const selectedIndex = matching.length ? Math.min(active, matching.length - 1) : 0
   const quickAgents = reply ? agents.filter(({ available }) => available !== false).slice(0, 3) : []
   const label = reply ? 'Reply' : 'Message'
-  const canSend = Boolean(body.trim()) && !pending
+  const canSend = (Boolean(body.trim()) || hasAttachments) && !pending
   const tokens = splitMessageTokens(body)
   const hasHighlight = tokens.some((token, index) => index % 2 === 1 && isAgentMention(token, agents))
 
@@ -143,8 +146,9 @@ export function ComposerField({ agents = [], channelName, reply = false, pending
               setPickerOpen(Boolean(findMention(value, selectionStart)))
             }} />
         </div>
+        {attachmentPreview}
         <div className="flex min-h-10 items-center justify-between gap-2 rounded-b-lg bg-muted px-2 py-1">
-          <div>{agents.length > 0 && <MentionPicker agents={matching} open={isOpen} active={selectedIndex}
+          <div className="flex items-center">{attachmentPicker}{agents.length > 0 && <MentionPicker agents={matching} open={isOpen} active={selectedIndex}
             onListRef={setList} onActiveChange={setActive} onKeys={handlePickerKeys} onOpenChange={(open) => {
               setPickerOpen(open)
               setActive(0)

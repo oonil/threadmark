@@ -9,6 +9,7 @@ import { AgentMessage } from '@/features/agents'
 import { cn } from '@/lib/utils'
 import type { AgentInfo, Message } from '@/types/contract'
 import { fullDateFormat, messageTime } from '../lib/message-time'
+import { AttachmentList } from './attachment-list'
 import { DeleteMessageDialog } from './delete-message-dialog'
 import { MessageBody } from './message-body'
 
@@ -34,9 +35,12 @@ export function MessageItem({ message, threadLink, group = false, agents = [], w
 
   if (message.author.startsWith('agent:')) {
     const name = message.author.slice(6)
-    return <div className="group/message flex items-start [&>article]:flex-1">
-      <AgentMessage name={agents.find((agent) => agent.name === name)?.displayName ?? name} time={time} state={message.status} body={message.body}
-      runStatus={message.runStatus} meta={message.meta} />
+    return <div className="group/message flex items-start">
+      <div className="min-w-0 flex-1">
+        <AgentMessage name={agents.find((agent) => agent.name === name)?.displayName ?? name}
+          time={time} state={message.status} body={message.body} runStatus={message.runStatus} meta={message.meta} />
+        <div className="pl-2"><AttachmentList message={message} workspaceKey={workspaceKey} /></div>
+      </div>
       {deleteButton && <div className="shrink-0 text-muted-foreground md:opacity-0 md:group-hover/message:opacity-100 md:group-focus-within/message:opacity-100">
         {deleteButton}
       </div>}
@@ -72,7 +76,8 @@ export function MessageItem({ message, threadLink, group = false, agents = [], w
             <time dateTime={message.createdAt} title={fullDateFormat.format(date)} className="text-xs text-muted-foreground">{time}</time>
           </div>
         )}
-        <MessageBody body={message.body} agents={agents} />
+        {message.body && <MessageBody body={message.body} agents={agents} />}
+        <AttachmentList message={message} workspaceKey={workspaceKey} />
         {threadLink && message.replyCount > 0 && <Link to={threadLink} aria-label={countLabel} title="View thread"
           className="mt-0.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1 text-sm font-medium text-link hover:bg-accent max-md:min-h-11">
           <span className="grid size-5 place-items-center rounded-full bg-accent text-accent-foreground"><UserRound aria-hidden className="size-3" /></span>

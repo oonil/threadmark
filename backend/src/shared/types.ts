@@ -1,3 +1,5 @@
+export type Attachment = { id: string; filename: string; size: number }
+
 export type AgentReplyMeta = { sprite: string; model: string; durationMs: number }
 
 export type Channel = { id: string; name: string; description: string | null; createdAt: string }
@@ -19,6 +21,7 @@ export type Message = {
   runStatus?: RunStatus
   runMode?: AgentMode
   meta?: AgentReplyMeta | null
+  attachments?: Attachment[]
   replyCount: number
 }
 

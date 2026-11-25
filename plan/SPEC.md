@@ -21,13 +21,13 @@ A Slack-like workspace for one person. Save links and notes in channels, and `@m
 - Messages: create, list. Thread replies.
 - `@mention` parsing. Agents are config, run by one shared runtime.
 - Install `@mock` to test Sprite execution or create a custom Pi agent with a workspace-specific base prompt.
-- Agent reply saved into the thread.
+- Agent reply saved into the thread. Users can upload and download attachments, and Pi can read and produce text attachments.
 - Basic keyword search over messages (only if time is left).
 
 ### Out (for now)
 - Login, accounts, passwords.
 - GitHub connector, `@developer`, `@organizer`, `@researcher`.
-- Tags, rich link previews, file uploads.
+- Tags and rich link previews.
 - Agent builder UI, scheduled/recurring tasks.
 - Editing messages and restoring deleted items.
 

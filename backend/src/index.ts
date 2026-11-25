@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server'
 import { createApp } from './app.js'
 import { openDatabase } from './db/client.js'
 import { loadEnv } from './config/env.js'
+import { createTigrisStorage } from './modules/files/files.storage.js'
 import { createFlyAgentRunner } from './sprites/sprite-runner.js'
 
 try {
@@ -16,7 +17,14 @@ const shutdown = new AbortController()
 const agentRunner = env.SPRITES_API_TOKEN
   ? createFlyAgentRunner(env.SPRITES_API_TOKEN, env.OPENAI_BASE_URL)
   : undefined
-const app = createApp(database, { agentRunner, piModel: env.OPENAI_BASE_URL && env.OPENAI_MODEL || undefined,
+const storage = env.BUCKET_NAME && env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCESS_KEY
+  ? createTigrisStorage({
+    bucket: env.BUCKET_NAME, endpoint: env.AWS_ENDPOINT_URL_S3, region: env.AWS_REGION,
+    accessKeyId: env.AWS_ACCESS_KEY_ID, secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+    direct: env.TIGRIS_DIRECT_UPLOADS === 'true',
+  })
+  : undefined
+const app = createApp(database, { storage, agentRunner, piModel: env.OPENAI_BASE_URL && env.OPENAI_MODEL || undefined,
   signal: shutdown.signal, trustFlyProxy: Boolean(env.FLY_APP_NAME) })
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, ({ port }) => {

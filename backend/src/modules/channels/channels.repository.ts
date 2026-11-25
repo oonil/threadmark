@@ -12,7 +12,7 @@ export function createChannelsRepository(database: Database.Database) {
   `)
   const insert = database.prepare<[string, string, string, string | null, string]>(`
     INSERT INTO channels (id, workspace_id, name, description, created_at)
-    VALUES (?, ?, ?, ?, ?) ON CONFLICT(workspace_id, name) DO NOTHING
+    VALUES (?, ?, ?, ?, ?) ON CONFLICT(workspace_id, name) WHERE deleted_at IS NULL DO NOTHING
   `)
   const update = database.prepare<[string, string | null, string, string]>(`
     UPDATE OR IGNORE channels SET name = ?, description = ? WHERE workspace_id = ? AND id = ? AND deleted_at IS NULL

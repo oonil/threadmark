@@ -26,6 +26,16 @@ test('validates unique channel names and lists channels in creation order', asyn
       { id: otherChannel, name: 'ideas', description: null },
     ],
   })
+
+  const oldMessages = `${channels}/${id}/messages`
+  await create(oldMessages, { body: 'Old channel history' })
+  expect((await app.request(`${channels}/${id}`, { method: 'DELETE' })).status).toBe(204)
+  const replacement = await create(channels, { name: 'notes' })
+  expect(replacement.id).not.toBe(id)
+  expect((await app.request(oldMessages)).status).toBe(404)
+  const replacementMessages = await app.request(`${channels}/${replacement.id}/messages`)
+  expect(await replacementMessages.json()).toEqual({ messages: [] })
+  expect((await post(channels, { name: 'notes' })).status).toBe(400)
 })
 
 test('updates channel metadata within its workspace and keeps channel identity', async () => {

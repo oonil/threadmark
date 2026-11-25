@@ -5,7 +5,9 @@ import { createId } from '../shared/ids.js'
 
 export function migrateDatabase(database: Database.Database) {
   const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
-  database.transaction(() => {
+  const legacyNames = database.prepare<[], { origin: string }>("PRAGMA index_list('channels')")
+    .all().some(({ origin }) => origin === 'u')
+  const migrate = database.transaction(() => {
     database.exec(schema)
     const columns = database.prepare<[], { name: string }>('PRAGMA table_info(channels)').all()
     if (!columns.some(({ name }) => name === 'description')) {
@@ -17,6 +19,31 @@ export function migrateDatabase(database: Database.Database) {
         database.exec(`ALTER TABLE ${table} ADD COLUMN deleted_at TEXT`)
       }
     }
+    if (legacyNames) {
+      // SQLite cannot drop the index created by a table-level UNIQUE constraint.
+      database.exec(`
+        CREATE TABLE channels_new (
+          id TEXT PRIMARY KEY NOT NULL,
+          workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+          name TEXT NOT NULL,
+          description TEXT,
+          deleted_at TEXT,
+          created_at TEXT NOT NULL
+        );
+        INSERT INTO channels_new (rowid, id, workspace_id, name, description, deleted_at, created_at)
+          SELECT rowid, id, workspace_id, name, description, deleted_at, created_at FROM channels;
+        DROP TABLE channels;
+        ALTER TABLE channels_new RENAME TO channels;
+      `)
+      database.exec(schema)
+      if (database.prepare('PRAGMA foreign_key_check').get()) {
+        throw new Error('Channel name migration would leave broken references')
+      }
+    }
+    database.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS active_channel_names
+      ON channels (workspace_id, name) WHERE deleted_at IS NULL
+    `)
     const runColumns = database.prepare<[], { name: string }>('PRAGMA table_info(agent_runs)').all()
     if (!runColumns.some(({ name }) => name === 'base_prompt')) {
       database.exec('ALTER TABLE agent_runs ADD COLUMN base_prompt TEXT')
@@ -76,5 +103,13 @@ export function migrateDatabase(database: Database.Database) {
     for (const workspace of missingDefaults.all(defaultChannelName)) {
       insertDefault.run(createId(), workspace.id, defaultChannelName, defaultChannelDescription, createdAt)
     }
-  }).immediate()
+  })
+
+  const restoreForeignKeys = legacyNames && database.pragma('foreign_keys', { simple: true }) === 1
+  if (restoreForeignKeys) database.pragma('foreign_keys = OFF')
+  try {
+    migrate.immediate()
+  } finally {
+    if (restoreForeignKeys) database.pragma('foreign_keys = ON')
+  }
 }

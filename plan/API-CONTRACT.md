@@ -57,7 +57,7 @@ Installs a copy of the selected template in this workspace. Body: none. Returns 
 Creates a custom Pi agent in the workspace. Body: `{ "name": string, "displayName": string, "description": string, "basePrompt": string }`. The mention name is 1–40 lowercase letters, digits or internal dashes. Display name is 1–80 characters, description is 1–200, and base prompt is 1–2,000, with surrounding whitespace trimmed. Names are unique within the workspace and library template names are reserved. Returns `201 AgentInfo` without the prompt. Invalid or duplicate names and reserved template names return 400 `BAD_REQUEST`.
 
 ### POST /api/w/:key/channels
-Body: `{ "name": string, "description"?: string }`. Name is 1 to 40 chars, trimmed, lowercase letters/digits/dashes only, and unique within the workspace. Description is trimmed and limited to 200 chars. Omitted or blank descriptions are returned as `null`.
+Body: `{ "name": string, "description"?: string }`. Name is 1 to 40 chars, trimmed, lowercase letters/digits/dashes only, and unique among active channels in the workspace. Description is trimmed and limited to 200 chars. Omitted or blank descriptions are returned as `null`.
 `201 Channel`. Invalid input or duplicate name returns 400 `BAD_REQUEST`.
 
 ### PATCH /api/w/:key/channels/:channelId
@@ -66,7 +66,7 @@ Body: `{ "name"?: string, "description"?: string }` with at least one field. The
 `200 Channel`. Invalid input, a duplicate name, or an attempt to edit `unsorted` returns 400 `BAD_REQUEST`. A missing channel or one outside the workspace returns 404 `NOT_FOUND`.
 
 ### DELETE /api/w/:key/channels/:channelId
-Body: none. Returns 204 and hides the channel and its messages. The channel name stays reserved. Deleting `unsorted` returns 400 `BAD_REQUEST`. A missing, already deleted, or out-of-workspace channel returns 404 `NOT_FOUND`.
+Body: none. Returns 204 and hides the channel and its messages. The name becomes available for a new channel with its own ID and empty message history. Deleting `unsorted` returns 400 `BAD_REQUEST`. A missing, already deleted, or out-of-workspace channel returns 404 `NOT_FOUND`.
 
 ### GET /api/w/:key/channels/:channelId/messages
 Query: `parentId` (optional). All message endpoints return 404 `NOT_FOUND` if the channel is absent or outside the workspace. On GET and POST a supplied `parentId` must identify a visible top-level message in the same channel. An invalid parent returns 400 `BAD_REQUEST`.

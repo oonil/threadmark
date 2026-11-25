@@ -11,8 +11,7 @@ CREATE TABLE IF NOT EXISTS channels (
   name TEXT NOT NULL,
   description TEXT,
   deleted_at TEXT,
-  created_at TEXT NOT NULL,
-  UNIQUE (workspace_id, name)
+  created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS messages (

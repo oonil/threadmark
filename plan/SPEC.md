@@ -29,7 +29,7 @@ A Slack-like workspace for one person. Save links and notes in channels, and `@m
 - GitHub connector, `@developer`, `@organizer`, `@researcher`.
 - Tags, rich link previews, file uploads.
 - Agent builder UI, scheduled/recurring tasks.
-- Editing or deleting messages (add only if time is left).
+- Editing messages and restoring deleted items.
 
 ---
 

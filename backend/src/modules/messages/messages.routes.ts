@@ -17,6 +17,7 @@ export function createMessagesRoutes(
   })
   return new Hono<WorkspaceEnv>()
     .use(path, checkChannel)
+    .delete('/channels/:channelId/messages/:messageId', checkChannel, controller.remove)
     .get(path, controller.list)
     .post(path, validateJson(messageBody, 'Invalid message body or parent'), controller.create)
 }

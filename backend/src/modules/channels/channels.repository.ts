@@ -4,18 +4,22 @@ import type { Channel } from '../../shared/types.js'
 
 export function createChannelsRepository(database: Database.Database) {
   const findById = database.prepare<[string, string], Channel>(
-    'SELECT id, name, description, created_at AS createdAt FROM channels WHERE workspace_id = ? AND id = ?',
+    'SELECT id, name, description, created_at AS createdAt FROM channels WHERE workspace_id = ? AND id = ? AND deleted_at IS NULL',
   )
   const list = database.prepare<[string, string], Channel>(`
     SELECT id, name, description, created_at AS createdAt FROM channels
-    WHERE workspace_id = ? ORDER BY (name = ?) DESC, created_at, rowid
+    WHERE workspace_id = ? AND deleted_at IS NULL ORDER BY (name = ?) DESC, created_at, rowid
   `)
   const insert = database.prepare<[string, string, string, string | null, string]>(`
     INSERT INTO channels (id, workspace_id, name, description, created_at)
     VALUES (?, ?, ?, ?, ?) ON CONFLICT(workspace_id, name) DO NOTHING
   `)
   const update = database.prepare<[string, string | null, string, string]>(`
-    UPDATE OR IGNORE channels SET name = ?, description = ? WHERE workspace_id = ? AND id = ?
+    UPDATE OR IGNORE channels SET name = ?, description = ? WHERE workspace_id = ? AND id = ? AND deleted_at IS NULL
+  `)
+
+  const remove = database.prepare<[string, string, string]>(`
+    UPDATE channels SET deleted_at = ? WHERE workspace_id = ? AND id = ? AND deleted_at IS NULL
   `)
 
   return {
@@ -25,6 +29,7 @@ export function createChannelsRepository(database: Database.Database) {
       insert.run(channel.id, workspaceId, channel.name, channel.description, channel.createdAt).changes,
     update: (workspaceId: string, channel: Channel) =>
       update.run(channel.name, channel.description, workspaceId, channel.id).changes,
-    transaction: (operation: () => Channel) => database.transaction(operation).immediate(),
+    remove: (workspaceId: string, channelId: string, deletedAt: string) => remove.run(deletedAt, workspaceId, channelId),
+    transaction: <T>(operation: () => T) => database.transaction(operation).immediate(),
   }
 }

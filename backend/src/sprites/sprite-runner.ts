@@ -188,13 +188,13 @@ function completedReply(result: z.infer<typeof piResultSchema>) {
   if (result.failure === 'pi_start_failed') throw new AgentExecutionError('Pi could not start inside the Sprite.')
   if (result.failure === 'request_limit') throw new AgentExecutionError('Pi reached its model request limit before answering.')
   if (result.failure === 'invalid_model_request') throw new AgentExecutionError('Pi sent an unsupported model or tool request.')
-  if (result.failure === 'connector_timeout') throw new AgentExecutionError('The Fly OpenRouter model request timed out.')
-  if (result.failure === 'connector_stream_interrupted') throw new AgentExecutionError('The OpenRouter response stream ended before Pi received a final answer.')
-  if (result.failure === 'connector_unreachable') throw new AgentExecutionError('The Sprite could not reach the Fly OpenRouter connector.')
-  if (result.status === 402) throw new AgentExecutionError('OpenRouter rejected the request for insufficient credits.')
-  if (result.status === 429) throw new AgentExecutionError('OpenRouter rate limited this run.')
-  if (result.status === 401 || result.status === 403) throw new AgentExecutionError('Fly or OpenRouter denied connector access.')
-  if (result.status === 404) throw new AgentExecutionError('OpenRouter could not route this model or connector endpoint.')
+  if (result.failure === 'connector_timeout') throw new AgentExecutionError('The Fly OpenAI model request timed out.')
+  if (result.failure === 'connector_stream_interrupted') throw new AgentExecutionError('The OpenAI response stream ended before Pi received a final answer.')
+  if (result.failure === 'connector_unreachable') throw new AgentExecutionError('The Sprite could not reach the Fly OpenAI connector.')
+  if (result.status === 402 || result.failure === 'insufficient_quota') throw new AgentExecutionError('OpenAI reported insufficient API quota. Check billing for the connector’s OpenAI project.')
+  if (result.status === 429) throw new AgentExecutionError('OpenAI rate limited this run.')
+  if (result.status === 401 || result.status === 403) throw new AgentExecutionError('Fly or OpenAI denied connector access.')
+  if (result.status === 404) throw new AgentExecutionError('The OpenAI model or connector endpoint was not found.')
   if (result.status && result.status >= 400) throw new AgentExecutionError(`The connector returned HTTP ${result.status}.`)
   if (result.stopReason === 'length') throw new AgentExecutionError('The model hit its output limit before finishing.')
   if (result.code === null || result.stopReason === 'aborted') throw new AgentExecutionError('Pi was interrupted or timed out.')
@@ -204,7 +204,7 @@ function completedReply(result: z.infer<typeof piResultSchema>) {
   throw new AgentExecutionError('The model finished without returning answer text.')
 }
 
-export function createFlyAgentRunner(token: string, openRouterBaseUrl?: string): AgentRunner {
+export function createFlyAgentRunner(token: string, openAIBaseUrl?: string): AgentRunner {
   const client = new SpritesClient(token)
   const recoveryClient = new SpritesClient(token, { timeout: 5_000 })
 
@@ -224,8 +224,8 @@ export function createFlyAgentRunner(token: string, openRouterBaseUrl?: string):
     completedReply(await recheckSpriteResult(check => savedResult(location, 'read', check), location, signal, report))
 
   const run: AgentRunner = async (input, signal, report) => {
-    if (!openRouterBaseUrl || !input.model) {
-      throw new AgentExecutionError('The Fly OpenRouter connector or model is unavailable.')
+    if (!openAIBaseUrl || !input.model) {
+      throw new AgentExecutionError('The Fly OpenAI connector or model is unavailable.')
     }
     signal?.throwIfAborted()
     report?.({ stage: 'sprite_connecting' })
@@ -235,7 +235,7 @@ export function createFlyAgentRunner(token: string, openRouterBaseUrl?: string):
     let result
     try {
       const raw = await runWorker(sprite, input, JSON.stringify({
-        baseUrl: openRouterBaseUrl,
+        baseUrl: openAIBaseUrl,
         model: input.model,
         basePrompt: input.mode === 'mock'
           ? 'Answer the user directly and briefly. Do not use tools for simple greetings or questions about your capabilities.'

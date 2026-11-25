@@ -35,7 +35,7 @@ export function ThreadPanel({ workspaceKey, root, closePath, channelName, agents
           <X aria-hidden className="size-4" />
         </Link>
       </header>
-      {root ? <ThreadContent key={root.id} workspaceKey={workspaceKey} root={root} agents={agents} /> :
+      {root ? <ThreadContent key={root.id} workspaceKey={workspaceKey} root={root} agents={agents} onRootDeleted={() => void navigate(closePath, { replace: true })} /> :
         <ErrorState className="p-6">Thread not found.</ErrorState>}
     </aside>
   )

@@ -167,7 +167,7 @@ test.each(['connection loss', 'backend restart'])('recovers a saved reply after 
   const lookup = vi.spyOn(SpritesClient.prototype, 'getSprite').mockResolvedValue(sprite)
   onTestFinished(() => lookup.mockRestore())
 
-  const runner = () => createFlyAgentRunner('test-token', 'https://api.sprites.dev/v1/gateway/openrouter/test')
+  const runner = () => createFlyAgentRunner('test-token', 'https://api.sprites.dev/v1/gateway/openai/test')
   let app = boot(runner(), false, 'test-model')
   const { base, messages, rootId } = await createThread(app)
   const { agentReply } = await app.post(messages, { body: '@mock test', parentId: rootId })

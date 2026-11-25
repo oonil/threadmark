@@ -29,7 +29,7 @@ function remoteProbe(sprite, payload) {
     command.once('exit', code => {
       clearTimeout(timer)
       if (code !== 0) reject(new Error('Sprite probe exited ' + code + (
-        diagnostics.includes('Use the Fly OpenRouter connector base URL') ? ': check the Fly gateway URL' : ''
+        diagnostics.includes('Use the Fly OpenAI connector base URL') ? ': check the Fly gateway URL' : ''
       )))
       else {
         try { resolve(JSON.parse(output)) }
@@ -42,10 +42,9 @@ function remoteProbe(sprite, payload) {
 try {
   try { process.loadEnvFile() } catch (error) { if (error.code !== 'ENOENT') throw error }
   const token = process.env.SPRITES_API_TOKEN?.trim()
-  const provider = process.argv.includes('--deepseek-only') ? 'deepseek' : undefined
-  const baseUrl = process.env.OPENROUTER_BASE_URL?.trim()
+  const baseUrl = process.env.OPENAI_BASE_URL?.trim()
   if (!token || !baseUrl) {
-    throw new Error('Set SPRITES_API_TOKEN and OPENROUTER_BASE_URL in backend/.env')
+    throw new Error('Set SPRITES_API_TOKEN and OPENAI_BASE_URL in backend/.env')
   }
 
   const database = new Database(process.env.DATABASE_PATH || 'data/app.db', { readonly: true, fileMustExist: true })
@@ -61,8 +60,8 @@ try {
   const sprite = await new SpritesClient(token).getSprite(name)
   if (sprite.urlSettings?.auth !== 'sprite') throw new Error('The probe requires a private Sprite.')
   const source = readFileSync(new URL('../src/sprites/pi-worker.mjs', import.meta.url), 'utf8')
-  const model = process.env.OPENROUTER_MODEL?.trim() || 'openrouter/free'
-  const result = await remoteProbe(sprite, JSON.stringify({ source, config: { baseUrl, model, provider } }))
+  const model = process.env.OPENAI_MODEL?.trim() || 'gpt-6-luna'
+  const result = await remoteProbe(sprite, JSON.stringify({ source, config: { baseUrl, model } }))
   console.log(JSON.stringify(result, null, 2))
   if (result.code !== 0 || !result.grounded || !['read_thread', 'list_saved_links'].every(name => result.usedTools.includes(name))) {
     throw new Error('Pi did not complete the expected tool calls and grounded reply.')

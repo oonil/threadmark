@@ -1,34 +1,48 @@
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
+import { ConfirmDeleteDialog } from '@/components/layout/confirm-delete-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import type { Channel } from '@/types/contract'
-import { useUpdateChannel } from '../hooks/use-channels'
+import { useDeleteChannel, useUpdateChannel } from '../hooks/use-channels'
 import { ChannelForm } from './channel-form'
 
-export function EditChannelDialog({ workspaceKey, channel, onUpdated }: {
+export function EditChannelDialog({ workspaceKey, channel, onUpdated, onDeleted }: {
   workspaceKey: string
   channel: Channel
   onUpdated: (channel: Channel) => void
+  onDeleted: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const removal = useDeleteChannel(workspaceKey, channel.id, onDeleted)
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-8"
-        aria-label="Edit channel" title="Edit channel" />}>
-        <Pencil aria-hidden className="size-4" />
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Edit channel</DialogTitle>
-          <DialogDescription>Use up to 40 lowercase letters, numbers, or dashes.</DialogDescription>
-        </DialogHeader>
-        {open && <EditChannelForm workspaceKey={workspaceKey} channel={channel} onUpdated={(updated) => {
-          onUpdated(updated)
-          setOpen(false)
-        }} />}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger render={<Button variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-8"
+          aria-label="Edit channel" title="Edit channel" />}>
+          <Pencil aria-hidden className="size-4" />
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit channel</DialogTitle>
+            <DialogDescription>Use up to 40 lowercase letters, numbers, or dashes.</DialogDescription>
+          </DialogHeader>
+          {open && <EditChannelForm workspaceKey={workspaceKey} channel={channel} onUpdated={(updated) => {
+            onUpdated(updated)
+            setOpen(false)
+          }} />}
+          <Button variant="ghost" className="justify-self-start text-destructive" onClick={() => {
+            setOpen(false)
+            removal.reset()
+            setConfirming(true)
+          }}>Delete channel</Button>
+        </DialogContent>
+      </Dialog>
+      <ConfirmDeleteDialog open={confirming} onOpenChange={setConfirming} label="Delete channel"
+        description={`#${channel.name} and all its messages and threads will be hidden.`}
+        pending={removal.isPending} error={removal.error?.message} onDelete={() => removal.mutate()} />
+    </>
   )
 }
 

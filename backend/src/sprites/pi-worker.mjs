@@ -138,13 +138,14 @@ export default function (pi) {
 }
 `
 
-function gatewayUrl(value) {
+export function gatewayUrl(value) {
   const url = new URL(value)
-  if (url.origin !== 'https://api.sprites.dev' || !url.pathname.startsWith('/v1/gateway/openrouter/')
-      || url.username || url.password || url.search || url.hash) {
-    throw new Error('Use the Fly OpenRouter connector base URL')
+  const match = url.pathname.match(/^\/v1\/gateway\/openai\/([A-Za-z0-9_-]+)(?:\/v1(?:\/chat\/completions)?)?\/?$/)
+  if (url.origin !== 'https://api.sprites.dev' || !match ||
+      url.username || url.password || url.search || url.hash) {
+    throw new Error('Use the Fly OpenAI connector base URL')
   }
-  url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '') + '/chat/completions'
+  url.pathname = '/v1/gateway/openai/' + match[1] + '/v1/chat/completions'
   return url
 }
 
@@ -157,7 +158,7 @@ async function requestBody(request) {
   return body
 }
 
-function startProxy(gateway, model, provider, stats, report) {
+function startProxy(gateway, model, stats, report) {
   return createServer(async (request, response) => {
     if (request.method !== 'POST' || request.url !== '/v1/chat/completions') {
       response.writeHead(404).end()
@@ -186,7 +187,10 @@ function startProxy(gateway, model, provider, stats, report) {
       timeout = AbortSignal.timeout(30_000)
       const upstream = await fetch(gateway, {
         method: 'POST',
-        body: provider ? JSON.stringify({ ...modelRequest, provider: { only: [provider], allow_fallbacks: false } }) : body,
+        body: JSON.stringify({
+          ...modelRequest,
+          ...(model === 'gpt-6-luna' && { reasoning_effort: 'none' }),
+        }),
         redirect: 'error',
         headers: { 'Content-Type': 'application/json' }, signal: timeout,
       })
@@ -194,11 +198,7 @@ function startProxy(gateway, model, provider, stats, report) {
       report({ stage: 'model_responded', statusCode: upstream.status })
       if (!upstream.ok) {
         const failure = await upstream.clone().json().catch(() => null)
-        if (failure?.error?.metadata?.limit_source === 'openrouter_key_limit') {
-          attempt.failure = 'openrouter_key_limit'
-        } else if (upstream.status === 404 && /paid model training violation/i.test(failure?.error?.message ?? '')) {
-          attempt.failure = 'openrouter_training_policy'
-        }
+        if (failure?.error?.code === 'insufficient_quota') attempt.failure = 'insufficient_quota'
       }
       response.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type') ?? 'text/plain' })
       if (upstream.body) await pipeline(Readable.fromWeb(upstream.body), response)
@@ -250,11 +250,11 @@ async function runPi(directory, model, basePrompt, task, report) {
   })
 }
 
-export async function runPiTask({ baseUrl, model, provider, basePrompt, context }, report = () => {}) {
+export async function runPiTask({ baseUrl, model, basePrompt, context }, report = () => {}) {
   const gateway = gatewayUrl(baseUrl)
   const stats = { requests: 0, latest: { status: null, failure: null } }
   const directory = await mkdtemp(join(tmpdir(), 'threadmark-pi-'))
-  const proxy = startProxy(gateway, model, provider, stats, report)
+  const proxy = startProxy(gateway, model, stats, report)
   try {
     await new Promise((resolve, reject) => {
       proxy.once('error', reject)
@@ -268,7 +268,7 @@ export async function runPiTask({ baseUrl, model, provider, basePrompt, context 
         providers: {
           'threadmark-spike': {
             baseUrl, api: 'openai-completions', apiKey: 'local-placeholder',
-            models: [{ id: model, name: model, contextWindow: 16_000, maxTokens: 512 }],
+            models: [{ id: model, name: model, contextWindow: 16_000, maxTokens: 512, compat: { maxTokensField: 'max_completion_tokens' } }],
           },
         },
       }), { mode: 0o600 }),

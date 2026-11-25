@@ -11,6 +11,12 @@ export function migrateDatabase(database: Database.Database) {
     if (!columns.some(({ name }) => name === 'description')) {
       database.exec('ALTER TABLE channels ADD COLUMN description TEXT')
     }
+    for (const table of ['channels', 'messages']) {
+      const fields = database.prepare<[], { name: string }>(`PRAGMA table_info(${table})`).all()
+      if (!fields.some(({ name }) => name === 'deleted_at')) {
+        database.exec(`ALTER TABLE ${table} ADD COLUMN deleted_at TEXT`)
+      }
+    }
     const runColumns = database.prepare<[], { name: string }>('PRAGMA table_info(agent_runs)').all()
     if (!runColumns.some(({ name }) => name === 'base_prompt')) {
       database.exec('ALTER TABLE agent_runs ADD COLUMN base_prompt TEXT')

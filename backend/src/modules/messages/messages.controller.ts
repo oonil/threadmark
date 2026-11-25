@@ -19,6 +19,10 @@ function socketAddress(context: MessagesContext) {
 
 export function createMessagesController(messages: MessagesService, runs: AgentRunsService, trustFlyProxy: boolean) {
   return {
+    remove(context: Context<WorkspaceEnv, '/channels/:channelId/messages/:messageId'>) {
+      messages.remove(context.req.param('channelId'), context.req.param('messageId'))
+      return context.body(null, 204)
+    },
     list(context: MessagesContext) {
       const parentId = context.req.query('parentId') ?? null
       return context.json({ messages: messages.list(context.req.param('channelId'), parentId) })

@@ -1,6 +1,6 @@
 import { brand } from '@/app/brand'
 import { Hash, Link2 } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { channelPath, threadPath, workspacePath } from '@/app/paths'
 import { ErrorState } from '@/components/layout/error-state'
 import { LoadingState } from '@/components/layout/loading-state'
@@ -9,13 +9,15 @@ import { cn } from '@/lib/utils'
 import type { AgentInfo, Channel } from '@/types/contract'
 import { EditChannelDialog } from './edit-channel-dialog'
 
-export function ChannelView({ workspaceKey, channel, messageId, agents, onUpdated }: {
+export function ChannelView({ workspaceKey, channel, messageId, agents, onUpdated, onDeleted }: {
   workspaceKey: string
   channel: Channel
   messageId?: string
   agents: AgentInfo[]
+  onDeleted: () => void
   onUpdated: (channel: Channel) => void
 }) {
+  const navigate = useNavigate()
   const query = useMessages(workspaceKey, channel.id)
   const list = query.data?.messages
   const root = list?.find((item) => item.id === messageId)
@@ -34,7 +36,7 @@ export function ChannelView({ workspaceKey, channel, messageId, agents, onUpdate
             {channel.description && <p className="pl-7 text-sm text-muted-foreground wrap-anywhere">{channel.description}</p>}
           </div>
           <div className="flex shrink-0 items-center">
-            {channel.name !== 'unsorted' && <EditChannelDialog workspaceKey={workspaceKey} channel={channel} onUpdated={onUpdated} />}
+            {channel.name !== 'unsorted' && <EditChannelDialog workspaceKey={workspaceKey} channel={channel} onUpdated={onUpdated} onDeleted={onDeleted} />}
             <Link className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:size-8"
               aria-label="Share workspace" title="Share workspace" to={`${workspacePath(workspaceKey)}/share`}>
               <Link2 aria-hidden className="size-4" />
@@ -46,7 +48,9 @@ export function ChannelView({ workspaceKey, channel, messageId, agents, onUpdate
           Couldn’t load messages.
         </ErrorState>}
         {list && <>
-          <MessageList messages={list} empty={`This is the start of #${channel.name}.`}
+          <MessageList workspaceKey={workspaceKey} onDeleted={(message) => {
+            if (message.id === messageId) void navigate(channelPath(workspaceKey, channel.id), { replace: true })
+          }} messages={list} empty={`This is the start of #${channel.name}.`}
             hint={agents.length ? `Paste a link or write a note. Mention @${agents[0].name} in a thread reply.` : 'Paste a link or write a note.'}
             agents={agents} getThreadLink={(message) => threadPath(workspaceKey, channel.id, message.id)} />
           <Composer workspaceKey={workspaceKey} channelId={channel.id} channelName={channel.name}

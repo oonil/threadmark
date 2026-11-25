@@ -7,3 +7,6 @@ export const createChannel = (key: string, channel: ChannelInput) =>
 
 export const updateChannel = (key: string, channelId: string, changes: Partial<ChannelInput>) =>
   request<Channel>(`${workspacePath(key)}/channels/${encodeURIComponent(channelId)}`, json(changes, 'PATCH'))
+
+export const deleteChannel = (key: string, channelId: string) =>
+  request<void>(`${workspacePath(key)}/channels/${encodeURIComponent(channelId)}`, { method: 'DELETE' })

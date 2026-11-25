@@ -2,13 +2,13 @@ import { Bell, Library, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { brand } from '@/app/brand'
-import { agentLibraryPath, channelPath, notificationsPath } from '@/app/paths'
+import { agentLibraryPath, channelPath, notificationsPath, workspacePath } from '@/app/paths'
 import { Button } from '@/components/ui/button'
 import { Sidebar, useSidebar } from '@/components/ui/sidebar'
 import { ChannelList, NewChannelDialog, type ChannelOutletContext } from '@/features/channels'
 import { cn } from '@/lib/utils'
 import type { AgentInfo, Channel } from '@/types/contract'
-import { useCacheChannel } from '../hooks/use-workspace'
+import { useCacheChannel, useForgetChannel } from '../hooks/use-workspace'
 import { WorkspaceAgents } from './workspace-agents'
 import { WorkspaceMenu } from './workspace-menu'
 
@@ -23,6 +23,7 @@ export function WorkspaceFrame({ workspaceKey, channels, agents }: {
   const { isMobile, setOpenMobile } = useSidebar()
   const navigate = useNavigate()
   const cacheChannel = useCacheChannel(workspaceKey)
+  const forgetChannel = useForgetChannel(workspaceKey)
 
   function openCreate() {
     setOpenMobile(false)
@@ -33,6 +34,11 @@ export function WorkspaceFrame({ workspaceKey, channels, agents }: {
     cacheChannel(channel)
     setCreateOpen(false)
     void navigate(channelPath(workspaceKey, channel.id))
+  }
+
+  function onChannelDeleted(channelId: string) {
+    void navigate(workspacePath(workspaceKey), { replace: true })
+    void forgetChannel(channelId)
   }
 
   return (
@@ -67,7 +73,7 @@ export function WorkspaceFrame({ workspaceKey, channels, agents }: {
             <WorkspaceAgents workspaceKey={workspaceKey} agents={agents} onSelect={() => setOpenMobile(false)} />
           </div>
         </Sidebar>
-        <Outlet context={{ workspaceKey, channels, agents, onCreate: openCreate, onChannelUpdated: cacheChannel } satisfies WorkspaceContext} />
+        <Outlet context={{ workspaceKey, channels, agents, onCreate: openCreate, onChannelUpdated: cacheChannel, onChannelDeleted } satisfies WorkspaceContext} />
       </div>
       <NewChannelDialog workspaceKey={workspaceKey} open={createOpen} onOpenChange={setCreateOpen} onCreated={onCreated} />
     </>

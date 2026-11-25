@@ -21,6 +21,14 @@ export function createChannelsService(repository: ReturnType<typeof createChanne
       }
       return channel
     },
+    remove(workspaceId: string, channelId: string) {
+      repository.transaction(() => {
+        const current = repository.findById(workspaceId, channelId)
+        if (!current) throw new AppError('NOT_FOUND', 'Channel not found')
+        if (current.name === defaultChannelName) throw new AppError('BAD_REQUEST', 'The unsorted channel cannot be deleted')
+        repository.remove(workspaceId, channelId, new Date().toISOString())
+      })
+    },
     update(workspaceId: string, channelId: string, changes: { name?: string; description?: string }): Channel {
       return repository.transaction(() => {
         const current = repository.findById(workspaceId, channelId)

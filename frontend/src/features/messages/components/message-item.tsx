@@ -1,4 +1,4 @@
-import { Copy, Ellipsis, MessageSquare, UserRound } from 'lucide-react'
+import { Copy, Ellipsis, MessageSquare, Trash2, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -8,22 +8,39 @@ import { AgentMessage } from '@/features/agents'
 import { cn } from '@/lib/utils'
 import type { AgentInfo, Message } from '@/types/contract'
 import { fullDateFormat, messageTime } from '../lib/message-time'
+import { DeleteMessageDialog } from './delete-message-dialog'
 import { MessageBody } from './message-body'
 
-export function MessageItem({ message, threadLink, group = false, agents = [] }: {
+export function MessageItem({ message, threadLink, group = false, agents = [], workspaceKey, onDeleted }: {
   message: Message
   threadLink?: string
   group?: boolean
   agents?: AgentInfo[]
+  workspaceKey?: string
+  onDeleted?: (message: Message) => void
 }) {
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [copyStatus, setCopyStatus] = useState('')
   const date = new Date(message.createdAt)
   const time = messageTime(date)
 
+  const deletion = workspaceKey && confirmDelete && <DeleteMessageDialog
+    workspaceKey={workspaceKey} message={message} onClose={() => setConfirmDelete(false)} onDeleted={onDeleted} />
+  const deleteButton = workspaceKey && <Button type="button" variant="ghost" size="icon-sm" aria-label="Delete message"
+    title="Delete message" className="size-8 hover:text-destructive" onClick={() => setConfirmDelete(true)}>
+    <Trash2 aria-hidden className="size-4" />
+  </Button>
+
   if (message.author.startsWith('agent:')) {
     const name = message.author.slice(6)
-    return <AgentMessage name={agents.find((agent) => agent.name === name)?.displayName ?? name} time={time} state={message.status} body={message.body}
+    return <div className="group/message flex items-start [&>article]:flex-1">
+      <AgentMessage name={agents.find((agent) => agent.name === name)?.displayName ?? name} time={time} state={message.status} body={message.body}
       runStatus={message.runStatus} runMode={message.runMode} />
+      {deleteButton && <div className="shrink-0 text-muted-foreground md:opacity-0 md:group-hover/message:opacity-100 md:group-focus-within/message:opacity-100">
+        {deleteButton}
+      </div>}
+      {deletion}
+    </div>
   }
 
   async function copyText() {
@@ -66,6 +83,7 @@ export function MessageItem({ message, threadLink, group = false, agents = [] }:
           </Link>}
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Copy text" title="Copy text"
             className="size-8" onClick={() => void copyText()}><Copy aria-hidden className="size-4" /></Button>
+          {deleteButton}
         </div>
         <span role="status" className="sr-only">{copyStatus}</span>
       </div>
@@ -81,9 +99,13 @@ export function MessageItem({ message, threadLink, group = false, agents = [] }:
             <DropdownMenuItem className="min-h-11" onClick={() => void copyText()}>
               <Copy aria-hidden />Copy text
             </DropdownMenuItem>
+            {workspaceKey && <DropdownMenuItem variant="destructive" className="min-h-11" onClick={() => setConfirmDelete(true)}>
+              <Trash2 aria-hidden />Delete message
+            </DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {deletion}
     </article>
   )
 }

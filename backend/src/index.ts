@@ -14,9 +14,9 @@ const env = loadEnv(process.env)
 const database = openDatabase(env.DATABASE_PATH)
 const shutdown = new AbortController()
 const agentRunner = env.SPRITES_API_TOKEN
-  ? createFlyAgentRunner(env.SPRITES_API_TOKEN, env.OPENROUTER_BASE_URL)
+  ? createFlyAgentRunner(env.SPRITES_API_TOKEN, env.OPENAI_BASE_URL)
   : undefined
-const app = createApp(database, { agentRunner, piModel: env.OPENROUTER_BASE_URL && env.OPENROUTER_MODEL || undefined,
+const app = createApp(database, { agentRunner, piModel: env.OPENAI_BASE_URL && env.OPENAI_MODEL || undefined,
   signal: shutdown.signal, trustFlyProxy: Boolean(env.FLY_APP_NAME) })
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, ({ port }) => {

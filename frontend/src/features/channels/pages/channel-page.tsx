@@ -7,14 +7,15 @@ export type ChannelOutletContext = {
   workspaceKey: string
   channels: Channel[]
   agents: AgentInfo[]
+  onChannelDeleted: (channelId: string) => void
   onChannelUpdated: (channel: Channel) => void
 }
 
 export function ChannelPage() {
   const { channelId, messageId } = useParams()
-  const { workspaceKey, channels, agents, onChannelUpdated } = useOutletContext<ChannelOutletContext>()
+  const { workspaceKey, channels, agents, onChannelUpdated, onChannelDeleted } = useOutletContext<ChannelOutletContext>()
   const channel = channels.find((item) => item.id === channelId)
   if (!channel) return <NotFoundPage title="Channel not found" />
   return <ChannelView key={channel.id} workspaceKey={workspaceKey} channel={channel} messageId={messageId}
-    agents={agents} onUpdated={onChannelUpdated} />
+    agents={agents} onUpdated={onChannelUpdated} onDeleted={() => onChannelDeleted(channel.id)} />
 }

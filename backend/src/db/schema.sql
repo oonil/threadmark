@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS channels (
   workspace_id TEXT NOT NULL REFERENCES workspaces(id),
   name TEXT NOT NULL,
   description TEXT,
+  deleted_at TEXT,
   created_at TEXT NOT NULL,
   UNIQUE (workspace_id, name)
 );
@@ -21,6 +22,7 @@ CREATE TABLE IF NOT EXISTS messages (
   author TEXT NOT NULL,
   body TEXT NOT NULL,
   status TEXT NOT NULL,
+  deleted_at TEXT,
   created_at TEXT NOT NULL
 );
 

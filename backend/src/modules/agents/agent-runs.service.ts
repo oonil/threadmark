@@ -102,7 +102,7 @@ export function createAgentRunsService(
         if (!runner) {
           problem = 'The agent is unavailable. Set SPRITES_API_TOKEN in backend/.env and restart the backend.'
         } else if (agent.mode === 'pi' && !piModel) {
-          problem = 'Pi is unavailable. Configure the Fly OpenRouter connector and model, then restart the backend.'
+          problem = 'Pi is unavailable. Configure the Fly OpenAI connector and model, then restart the backend.'
         } else if (agent.mode !== 'mock' && agent.mode !== 'pi') {
           problem = 'This agent execution mode is unavailable.'
         } else if (repository.countWorkspace(workspaceId, since) >= workspaceLimit ||

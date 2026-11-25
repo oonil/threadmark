@@ -95,6 +95,10 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 
 ---
 
+## Workspace follow-up: Soft deletion
+
+- Hide deleted channels and messages from workspace views. Protect `unsorted`, remove deleted threads from Notifications, and verify existing links and counts.
+
 ## M5: Share and polish (about 2 hours)
 **FE mostly, BE for small fixes.**
 - Implement the full link, Copy button, and QR code (`qrcode.react`) in the workspace feature's `share-page.tsx` for `/w/:key/share`.

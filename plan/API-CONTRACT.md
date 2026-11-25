@@ -42,7 +42,7 @@ Creates a workspace with a built-in `unsorted` channel with a fixed name and des
 
 ### GET /api/w/:key
 `200 { "channels": Channel[], "agents": AgentInfo[] }`
-The `unsorted` channel appears first. Other channels are ordered by createdAt ascending. 404 for an unknown key. `agents` contains installed agents only. `name` is the stable mention slug. Installed agents have `available: false` when the Sprites runner is unavailable.
+Deleted channels are omitted. The `unsorted` channel appears first. Other channels are ordered by createdAt ascending. 404 for an unknown key. `agents` contains installed agents only. `name` is the stable mention slug. Installed agents have `available: false` when the Sprites runner is unavailable.
 
 ### GET /api/w/:key/agents-library
 
@@ -65,8 +65,11 @@ Body: `{ "name"?: string, "description"?: string }` with at least one field. The
 
 `200 Channel`. Invalid input, a duplicate name, or an attempt to edit `unsorted` returns 400 `BAD_REQUEST`. A missing channel or one outside the workspace returns 404 `NOT_FOUND`.
 
+### DELETE /api/w/:key/channels/:channelId
+Body: none. Returns 204 and hides the channel and its messages. The channel name stays reserved. Deleting `unsorted` returns 400 `BAD_REQUEST`. A missing, already deleted, or out-of-workspace channel returns 404 `NOT_FOUND`.
+
 ### GET /api/w/:key/channels/:channelId/messages
-Query: `parentId` (optional). Both message endpoints return 404 `NOT_FOUND` if the channel is absent or outside the workspace. On either endpoint a supplied `parentId` must identify a top-level message in the same channel. An invalid parent returns 400 `BAD_REQUEST`.
+Query: `parentId` (optional). All message endpoints return 404 `NOT_FOUND` if the channel is absent or outside the workspace. On GET and POST a supplied `parentId` must identify a visible top-level message in the same channel. An invalid parent returns 400 `BAD_REQUEST`.
 - Without `parentId`: top-level messages of the channel, oldest first, with `replyCount`.
 - With `parentId`: the replies of that thread, oldest first (the root is not included).
 `200 { "messages": Message[] }`
@@ -76,16 +79,19 @@ Body: `{ "body": string, "parentId"?: string }` (body 1 to 8000 chars).
 `201 { "message": Message, "agentReply": Message | null }`
 - Without Sprites configuration, an explicit mention of an installed agent in a thread reply saves the user message and returns an agent reply with a setup error and a failed run. No Sprite is allocated.
 
+### DELETE /api/w/:key/channels/:channelId/messages/:messageId
+Body: none. Returns 204 and hides the message. Deleting a top-level message hides its entire thread. Deleting a reply removes it from the thread and its reply count. A missing or hidden message, or one outside the channel, returns 404 `NOT_FOUND`.
+
 ### Agent runs (M4)
 
 - When Sprites are configured, an explicit, case-insensitive `@mock` in a thread reply triggers an installed Mock run inside a real private Fly Sprite. The built-in Mock agent sends the reply to Pi with the configured model and saves Pi’s answer. It uses a short, direct-answer prompt for quick end-to-end checks. Pi can read public HTML and plain-text pages linked in the current thread through its read-only page tool. Unknown mentions and top-level messages are saved as text.
 - The user message, agent reply, and queued run are saved atomically. `agentReply` uses the same thread root as the user reply. A rate limit or Sprite cap preserves the user message and creates a failed run and an error reply.
 - `runStatus` is `queued` or `working` while the agent message is pending, `completed` when it is done, or `failed` on error. Agent replies carry `runMode: "mock"` or `"pi"`. Clients poll every 2 seconds while a displayed run is active.
-- A workspace starts with no installed agents. Resolve the first installed mention in a thread reply. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenRouter connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread or list its saved URLs. Page fetching is deferred.
+- A workspace starts with no installed agents. Resolve the first installed mention in a thread reply. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenAI connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread or list its saved URLs. Page fetching is deferred.
 
 ### GET /api/w/:key/notifications
 
-`200 { "runs": AgentRun[] }`. Active runs appear first. Each group is newest first, with up to 50 completed or failed runs.
+`200 { "runs": AgentRun[] }`. Runs in hidden channels or threads and runs with hidden agent replies are omitted. Active runs appear first. Each group is newest first, with up to 50 completed or failed runs.
 
 ```ts
 type AgentRun = {

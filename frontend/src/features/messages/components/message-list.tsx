@@ -4,11 +4,13 @@ import type { AgentInfo, Message } from '@/types/contract'
 import { dayLabel } from '../lib/message-time'
 import { MessageItem } from './message-item'
 
-export function MessageList({ messages, empty, hint, agents, getThreadLink }: {
+export function MessageList({ messages, empty, hint, agents, getThreadLink, workspaceKey, onDeleted }: {
   messages: Message[]
   empty: string
   hint?: string
   agents?: AgentInfo[]
+  workspaceKey: string
+  onDeleted?: (message: Message) => void
   getThreadLink?: (message: Message) => string
 }) {
   const viewport = useRef<HTMLDivElement>(null)
@@ -40,7 +42,7 @@ export function MessageList({ messages, empty, hint, agents, getThreadLink }: {
                 {newDay && <div className="mt-2 mb-1 px-1 text-xs font-medium text-muted-foreground md:mt-4 md:mb-2 md:px-2">
                   {dayLabel(date)}
                 </div>}
-                <MessageItem message={message} group={group} agents={agents} threadLink={getThreadLink?.(message)} />
+                <MessageItem message={message} group={group} agents={agents} threadLink={getThreadLink?.(message)} workspaceKey={workspaceKey} onDeleted={onDeleted} />
               </li>
             )
           })}

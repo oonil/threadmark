@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
+import { notificationsKey } from '@/features/notifications'
 import { workspacePath } from '@/app/paths'
 import type { Channel, Workspace } from '@/types/contract'
 import { createWorkspace, getWorkspace } from '../api/workspace.api'
@@ -60,5 +61,19 @@ export function useCacheChannel(key: string) {
       return { ...data, channels }
     })
     void queryClient.invalidateQueries({ queryKey })
+  }
+}
+
+export function useForgetChannel(key: string) {
+  const queryClient = useQueryClient()
+
+  return async (channelId: string) => {
+    const queryKey = workspaceKeys.detail(key)
+    await queryClient.cancelQueries({ queryKey, exact: true })
+    queryClient.setQueryData<Workspace>(queryKey, (data) => data && ({
+      ...data, channels: data.channels.filter(({ id }) => id !== channelId),
+    }))
+    void queryClient.invalidateQueries({ queryKey })
+    void queryClient.invalidateQueries({ queryKey: notificationsKey(key) })
   }
 }

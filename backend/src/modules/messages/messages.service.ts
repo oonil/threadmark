@@ -13,6 +13,11 @@ export function createMessagesService(repository: ReturnType<typeof createMessag
   }
 
   return {
+    remove(channelId: string, messageId: string) {
+      if (!repository.remove(channelId, messageId, new Date().toISOString())) {
+        throw new AppError('NOT_FOUND', 'Message not found')
+      }
+    },
     list(channelId: string, parentId: string | null) {
       checkParent(channelId, parentId)
       return repository.list(channelId, parentId)

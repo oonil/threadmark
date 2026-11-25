@@ -57,7 +57,8 @@ export function createAgentRunsRepository(database: Database.Database) {
       JOIN messages AS m ON m.id = r.trigger_message_id
       JOIN messages AS reply ON reply.id = r.reply_message_id
       JOIN channels AS c ON c.id = m.channel_id
-      WHERE r.workspace_id = ?
+      JOIN messages AS root ON root.id = m.parent_id
+      WHERE r.workspace_id = ? AND c.deleted_at IS NULL AND root.deleted_at IS NULL AND reply.deleted_at IS NULL
     ), recent AS (
       SELECT * FROM workspace_runs WHERE status IN ('completed', 'failed')
       ORDER BY createdAt DESC, sequence DESC LIMIT 50

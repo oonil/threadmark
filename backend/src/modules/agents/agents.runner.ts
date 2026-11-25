@@ -1,3 +1,5 @@
+import type { RunProgress } from '../../shared/types.js'
+
 export type AgentContext = {
   root: string
   recent: string[]
@@ -11,6 +13,6 @@ export type AgentRunner = (input: {
   mode: string
   model?: string | null
   context: AgentContext
-}, signal?: AbortSignal) => Promise<string>
+}, signal?: AbortSignal, report?: (progress: RunProgress) => void) => Promise<string>
 
 export class AgentExecutionError extends Error {}

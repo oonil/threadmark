@@ -42,11 +42,10 @@ function remoteProbe(sprite, payload) {
 try {
   try { process.loadEnvFile() } catch (error) { if (error.code !== 'ENOENT') throw error }
   const token = process.env.SPRITES_API_TOKEN?.trim()
-  const fixture = process.argv.includes('--fixture')
   const provider = process.argv.includes('--deepseek-only') ? 'deepseek' : undefined
-  const baseUrl = fixture ? undefined : process.env.OPENROUTER_BASE_URL?.trim()
-  if (!token || (!fixture && !baseUrl)) {
-    throw new Error('Set SPRITES_API_TOKEN and, for live runs, OPENROUTER_BASE_URL in backend/.env')
+  const baseUrl = process.env.OPENROUTER_BASE_URL?.trim()
+  if (!token || !baseUrl) {
+    throw new Error('Set SPRITES_API_TOKEN and OPENROUTER_BASE_URL in backend/.env')
   }
 
   const database = new Database(process.env.DATABASE_PATH || 'data/app.db', { readonly: true, fileMustExist: true })
@@ -62,7 +61,7 @@ try {
   const sprite = await new SpritesClient(token).getSprite(name)
   if (sprite.urlSettings?.auth !== 'sprite') throw new Error('The probe requires a private Sprite.')
   const source = readFileSync(new URL('../src/sprites/pi-worker.mjs', import.meta.url), 'utf8')
-  const model = fixture ? 'fixture-model' : process.env.OPENROUTER_MODEL?.trim() || 'openrouter/free'
+  const model = process.env.OPENROUTER_MODEL?.trim() || 'openrouter/free'
   const result = await remoteProbe(sprite, JSON.stringify({ source, config: { baseUrl, model, provider } }))
   console.log(JSON.stringify(result, null, 2))
   if (result.code !== 0 || !result.grounded || !['read_thread', 'list_saved_links'].every(name => result.usedTools.includes(name))) {

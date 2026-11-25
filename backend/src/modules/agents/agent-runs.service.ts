@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createId } from '../../shared/ids.js'
+import type { RunProgress } from '../../shared/types.js'
 import type { MessagesService } from '../messages/messages.service.js'
 import type { WorkspacesService } from '../workspaces/workspaces.service.js'
 import type { AgentRunsRepository, RunExecution } from './agent-runs.repository.js'
@@ -22,20 +23,26 @@ export function createAgentRunsService(
 ) {
   let scheduled = false
 
+  function report(id: string, progress: RunProgress) {
+    if (!signal?.aborted) repository.appendStep(id, { ...progress, createdAt: new Date().toISOString() })
+  }
+
   function finalize(run: { id: string; replyId: string }, status: 'completed' | 'failed', body: string) {
     repository.transaction(() => {
       if (repository.finish(run.id, status)) {
         messages.finishAgentReply(run.replyId, status === 'completed' ? 'done' : 'error', body)
+        report(run.id, { stage: status })
       }
     })
   }
 
   async function execute(run: RunExecution, runAgent: AgentRunner) {
     try {
+      report(run.id, { stage: 'working' })
       const context = run.contextJson ? JSON.parse(run.contextJson) as AgentContext
         : messages.context(run.channelId, run.threadId, run.triggerId, run.request)
       const reply = await runAgent({ agent: run.agent, spriteName: run.spriteName, basePrompt: run.basePrompt,
-        mode: run.mode, model: run.model, context }, signal)
+        mode: run.mode, model: run.model, context }, signal, (progress) => report(run.id, progress))
       if (!signal?.aborted) finalize(run, 'completed', reply)
     } catch (error) {
       if (!signal?.aborted) finalize(run, 'failed', error instanceof AgentExecutionError
@@ -65,6 +72,7 @@ export function createAgentRunsService(
     for (const run of repository.interrupted()) {
       if (repository.finish(run.id, 'failed')) {
         messages.finishAgentReply(run.replyId, 'error', 'The app restarted during the Sprite run. Mention the agent again to retry.')
+        report(run.id, { stage: 'failed' })
       }
     }
   })
@@ -97,12 +105,14 @@ export function createAgentRunsService(
         const agentReply = messages.createAgentReply(message, agent.name, mode, problem)
         const contextJson = mode === 'pi' && !problem && parentId
           ? JSON.stringify(messages.context(channelId, parentId, message.id, body)) : null
+        const runId = createId()
         repository.insert({
-          id: createId(), agent: agent.name, basePrompt: agent.basePrompt, mode,
-          model: mode === 'pi' ? piModel ?? null : null, contextJson,
+          id: runId, agent: agent.name, basePrompt: agent.basePrompt, mode,
+          model: piModel ?? null, contextJson,
           workspaceId, triggerId: message.id, replyId: agentReply.id,
           status: problem ? 'failed' : 'queued', clientHash, createdAt: agentReply.createdAt,
         })
+        report(runId, { stage: problem ? 'failed' : 'queued' })
         return { message, agentReply }
       })
       schedule()

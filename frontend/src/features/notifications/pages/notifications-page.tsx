@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/layout/error-state'
 import { LoadingState } from '@/components/layout/loading-state'
 import { Badge } from '@/components/ui/badge'
 import { RunStatus } from '@/features/agents'
+import { RunTimeline } from '../components/run-timeline'
 import { useNotifications } from '../hooks/use-notifications'
 
 const runDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -45,9 +46,11 @@ export function NotificationsPage() {
                       <span className="break-all">#{run.channelName}</span>
                       <time dateTime={run.createdAt}>{runDate.format(new Date(run.createdAt))}</time>
                     </div>
+                    {run.error && <p className="mt-1 text-sm text-destructive">{run.error}</p>}
                   </div>
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 </Link>
+                <RunTimeline steps={run.steps} />
               </li>
             ))}
           </ul>

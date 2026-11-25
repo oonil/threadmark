@@ -78,7 +78,7 @@ Body: `{ "body": string, "parentId"?: string }` (body 1 to 8000 chars).
 
 ### Agent runs (M4)
 
-- When Sprites are configured, an explicit, case-insensitive `@mock` in a thread reply triggers an installed Mock run inside a real private Fly Sprite. Unknown mentions and top-level messages are saved as text.
+- When Sprites are configured, an explicit, case-insensitive `@mock` in a thread reply triggers an installed Mock run inside a real private Fly Sprite. The built-in Mock agent sends the reply to Pi with the configured model and saves Pi’s answer. It uses a short, direct-answer prompt for quick end-to-end checks. Pi can read public HTML and plain-text pages linked in the current thread through its read-only page tool. Unknown mentions and top-level messages are saved as text.
 - The user message, agent reply, and queued run are saved atomically. `agentReply` uses the same thread root as the user reply. A rate limit or Sprite cap preserves the user message and creates a failed run and an error reply.
 - `runStatus` is `queued` or `working` while the agent message is pending, `completed` when it is done, or `failed` on error. Agent replies carry `runMode: "mock"` or `"pi"`. Clients poll every 2 seconds while a displayed run is active.
 - A workspace starts with no installed agents. Resolve the first installed mention in a thread reply. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenRouter connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread or list its saved URLs. Page fetching is deferred.
@@ -97,8 +97,12 @@ type AgentRun = {
   channelName: string;
   threadId: string;
   createdAt: string;
+  steps: { stage: string; createdAt: string; statusCode?: number }[];
+  error?: string;
 };
 ```
+
+Run steps are ordered from earliest to latest. They report queue, Sprite, worker, connector, tool, and result events as applicable. Older runs may have no steps. Failed runs include the user-facing error. Steps omit prompts, credentials, thread content, and raw provider output.
 
 ## Frontend routes (client side)
 | URL | Page |

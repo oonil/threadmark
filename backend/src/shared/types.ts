@@ -3,6 +3,9 @@ export type Channel = { id: string; name: string; description: string | null; cr
 export type RunStatus = 'queued' | 'working' | 'completed' | 'failed'
 export type AgentMode = 'mock' | 'pi'
 
+export type RunProgress = { stage: string; statusCode?: number }
+export type RunStep = RunProgress & { createdAt: string }
+
 export type Message = {
   id: string
   channelId: string
@@ -27,6 +30,8 @@ export type AgentRun = {
   channelName: string
   threadId: string
   createdAt: string
+  steps: RunStep[]
+  error?: string
 }
 
 export type AgentTemplate = { name: string; displayName: string; description: string; installed: boolean }

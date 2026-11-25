@@ -24,6 +24,9 @@ export function migrateDatabase(database: Database.Database) {
     if (!runColumns.some(({ name }) => name === 'context_json')) {
       database.exec('ALTER TABLE agent_runs ADD COLUMN context_json TEXT')
     }
+    if (!runColumns.some(({ name }) => name === 'steps_json')) {
+      database.exec("ALTER TABLE agent_runs ADD COLUMN steps_json TEXT NOT NULL DEFAULT '[]'")
+    }
     const agentColumns = database.prepare<[], { name: string; notnull: number }>('PRAGMA table_info(agents)').all()
     if (agentColumns.some(({ name, notnull }) => name === 'library_slug' && notnull)) {
       database.exec('ALTER TABLE agents RENAME TO agents_legacy')
@@ -41,6 +44,13 @@ export function migrateDatabase(database: Database.Database) {
       `).run('Return a deterministic mock reply using the supplied thread context. Do not fetch pages or call a model.')
       database.pragma('user_version = 1')
     }
+
+    const mockDescription = 'Send a quick test message through Pi and the configured model.'
+    const oldMockDescription = 'Test the Fly Sprite workflow with a deterministic thread reply.'
+    database.prepare("UPDATE agents_library SET description = ? WHERE slug = 'mock' AND description = ?")
+      .run(mockDescription, oldMockDescription)
+    database.prepare("UPDATE agents SET description = ? WHERE library_slug = 'mock' AND description = ?")
+      .run(mockDescription, oldMockDescription)
 
     const missingDefaults = database.prepare<[string], { id: string }>(`
       SELECT id FROM workspaces AS w WHERE NOT EXISTS (

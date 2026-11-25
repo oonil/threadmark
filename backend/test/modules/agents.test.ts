@@ -108,17 +108,25 @@ test('recovers queued work after restart and does not rerun an interrupted job',
   database.exec("UPDATE agent_runs SET agent = 'reader', base_prompt = NULL WHERE status = 'queued'")
   interrupted.stop()
   release('Old result that must be ignored')
-  const runner = vi.fn(async () => { throw new Error('Secret from upstream must not be exposed') })
+  const runner = vi.fn<AgentRunner>(async (_input, _signal, report) => {
+    report?.({ stage: 'model_responded', statusCode: 429 })
+    throw new Error('Secret from upstream must not be exposed')
+  })
   const restarted = boot(runner)
   await vi.waitFor(async () => {
     const status = await restarted.get(`${base}/notifications`)
     expect(status.runs.map(({ status }: { status: string }) => status)).toEqual(['failed', 'failed'])
+    expect(status.runs[0]).toMatchObject({
+      error: expect.stringContaining('The Sprite run failed'),
+      steps: [{ stage: 'queued' }, { stage: 'working' }, { stage: 'model_responded', statusCode: 429 }, { stage: 'failed' }],
+    })
+    expect(JSON.stringify(status)).not.toContain('Secret from upstream')
   })
   expect(runner).toHaveBeenCalledTimes(1)
   expect(runner.mock.calls).toEqual([[expect.objectContaining({
     agent: 'reader', mode: 'mock', basePrompt: expect.any(String),
     context: expect.objectContaining({ request: '@mock queued' }),
-  }), expect.any(AbortSignal)]])
+  }), expect.any(AbortSignal), expect.any(Function)]])
   const { messages: thread } = await restarted.get(`${messages}?parentId=${rootId}`)
   expect(thread).toContainEqual(expect.objectContaining({
     id: first.agentReply.id, status: 'error', runStatus: 'failed', body: expect.stringContaining('restarted'),

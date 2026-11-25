@@ -1,5 +1,7 @@
 import type Database from 'better-sqlite3'
-import type { AgentRun, RunStatus } from '../../shared/types.js'
+import type { AgentRun, RunStatus, RunStep } from '../../shared/types.js'
+
+type RunHistoryRow = Omit<AgentRun, 'error' | 'steps'> & { stepsJson: string; error: string | null }
 
 type StoredRun = {
   id: string
@@ -45,22 +47,30 @@ export function createAgentRunsRepository(database: Database.Database) {
   const countClient = database.prepare<[string, string], { count: number }>(`
     SELECT COUNT(*) AS count FROM agent_runs WHERE client_hash = ? AND created_at > ? AND admitted = 1
   `)
-  const notifications = database.prepare<[string], AgentRun>(`
+  const notifications = database.prepare<[string], RunHistoryRow>(`
     WITH workspace_runs AS (
       SELECT r.id, r.agent, r.mode, r.status, c.id AS channelId, c.name AS channelName,
-        m.parent_id AS threadId, r.created_at AS createdAt, r.rowid AS sequence
+        m.parent_id AS threadId, r.created_at AS createdAt, r.rowid AS sequence, r.steps_json AS stepsJson,
+        CASE WHEN r.status = 'failed' THEN reply.body END AS error
       FROM agent_runs AS r
       JOIN messages AS m ON m.id = r.trigger_message_id
+      JOIN messages AS reply ON reply.id = r.reply_message_id
       JOIN channels AS c ON c.id = m.channel_id
       WHERE r.workspace_id = ?
     ), recent AS (
       SELECT * FROM workspace_runs WHERE status IN ('completed', 'failed')
       ORDER BY createdAt DESC, sequence DESC LIMIT 50
     )
-    SELECT id, agent, mode, status, channelId, channelName, threadId, createdAt FROM (
+    SELECT id, agent, mode, status, channelId, channelName, threadId, createdAt, stepsJson, error FROM (
       SELECT 0 AS priority, * FROM workspace_runs WHERE status IN ('queued', 'working')
       UNION ALL SELECT 1, * FROM recent
     ) ORDER BY priority, createdAt DESC, sequence DESC
+  `)
+  const appendStep = database.prepare<[string, string, number]>(`
+    UPDATE agent_runs SET steps_json = json_insert(steps_json, '$[#]', json(?))
+    WHERE id = ? AND (
+      (status IN ('queued', 'working') AND json_array_length(steps_json) < 32) OR ? = 1
+    )
   `)
   const next = database.prepare<[], Execution>(`
     SELECT r.id, r.workspace_id AS workspaceId, r.trigger_message_id AS triggerId,
@@ -88,7 +98,12 @@ export function createAgentRunsRepository(database: Database.Database) {
     insert: (run: StoredRun) => insert.run(run),
     countWorkspace: (workspaceId: string, since: string) => countWorkspace.get(workspaceId, since)!.count,
     countClient: (clientHash: string, since: string) => countClient.get(clientHash, since)!.count,
-    notifications: (workspaceId: string) => notifications.all(workspaceId),
+    notifications: (workspaceId: string): AgentRun[] => notifications.all(workspaceId).map(({ stepsJson, error, ...run }) => ({
+      ...run, steps: JSON.parse(stepsJson) as RunStep[], ...(error ? { error } : {}),
+    })),
+    appendStep: (id: string, step: RunStep) => appendStep.run(
+      JSON.stringify(step), id, Number(step.stage === 'completed' || step.stage === 'failed'),
+    ),
     next: () => database.transaction(() => {
       const job = next.get()
       return job && claim.run(job.id).changes ? job : undefined

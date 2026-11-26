@@ -1,6 +1,6 @@
 # Project rules (Threadmark, Hacksgiving MVP)
 
-A Slack-like single-user workspace. Save links and notes in channels, `@mention` an installed agent (for example `@mock`) and its reply is saved in the thread. Agents run on Fly Sprites. Pi uses the Fly OpenAI connector.
+A Slack-like single-user workspace. Save links and notes in channels, `@mention` an installed agent (for example `@reader`) and its reply is saved in the thread. Agents run on Fly Sprites. Pi uses the Fly OpenAI connector.
 
 Read first: `plan/SPEC.md`, `plan/API-CONTRACT.md`, `plan/MILESTONES.md`.
 

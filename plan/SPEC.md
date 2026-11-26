@@ -9,7 +9,7 @@ A Slack-like workspace for one person. Save links and notes in channels, and `@m
 **Core principle:** the workspace is the foundation. Agents extend what you can do with it.
 
 **Deadline:** submit by midnight PST, Sunday Nov 29, 2026.
-**Hackathon requirements:** the agent runs on a Fly Sprite and uses at least one Sprites connector. Threadmark uses OpenRouter for live Pi runs.
+**Hackathon requirements:** the agent runs on a Fly Sprite and uses at least one Sprites connector. Threadmark uses the Fly OpenAI connector for live Pi runs.
 
 ---
 
@@ -20,7 +20,7 @@ A Slack-like workspace for one person. Save links and notes in channels, and `@m
 - Channels: create, list.
 - Messages: create, list. Thread replies.
 - `@mention` parsing. Agents are config, run by one shared runtime.
-- Install `@mock` to test Sprite execution or create a custom Pi agent with a workspace-specific base prompt.
+- Start with Uncle and Reader installed, and create custom Pi agents with workspace-specific prompts.
 - Agent reply saved into the thread. Users can upload and download attachments, and Pi can read and produce text attachments.
 - Basic keyword search over messages (only if time is left).
 
@@ -43,7 +43,7 @@ Fly App (Node/TS): serves frontend + API
    |  holds SPRITES_API_TOKEN
    |  @fly/sprites SDK -> sprite.exec(...)
    v
-Sprite (one per workspace, persistent, hibernates when idle, never deleted)
+Sprite (one configured private Sprite shared by all workspaces)
    |  runs agent.js
    |  calls the LLM via the Ollama connector gateway
    v
@@ -55,9 +55,7 @@ Result JSON on stdout -> App saves it as a thread reply
 - **Connector:** Ollama. The API key stays in the Fly org. The Sprite only knows the gateway URL and a connection ID.
 
 ### Sprite lifecycle
-- One Sprite per workspace, named `ws-<workspace_id>`.
-- Created lazily on the first agent call. Never deleted.
-- Take a checkpoint after setup, for rollback.
+- Configure the shared Sprite name via `SPRITE_NAME`. Threadmark creates it privately on the first run if it is missing. Runs execute one at a time in separate workspace and run directories.
 
 ---
 
@@ -71,8 +69,7 @@ Result JSON on stdout -> App saves it as a thread reply
 
 ### Abuse protection (required)
 - Rate limit agent calls per workspace and per IP.
-- Create the Sprite only on the first agent call.
-- Global cap on total workspaces/Sprites.
+- Reuse the configured Sprite for every agent run.
 
 ---
 
@@ -135,22 +132,11 @@ The workspace key is always in the URL, so any link works on any device (there i
 
 ## 7. Agent run flow
 
-1. User posts a thread reply containing an explicit `@reader ...` mention.
-2. Backend saves the message, then parses the mention.
-3. Backend loads the agent config and builds a payload:
-   ```json
-   { "instructions": "...", "message": "...", "thread": [ ... ] }
-   ```
-4. Backend gets or creates the workspace Sprite.
-5. Backend calls `sprite.exec('node agent.js')` and passes the payload (stdin or a file).
-6. `agent.js` calls the model through the Ollama gateway and prints JSON `{ "reply": "..." }`.
-7. Backend saves the agent reply with `author = "agent:reader"` and the same thread root as the triggering reply.
-
-### agent.js (inside the Sprite)
-- Reads the payload.
-- Uses any OpenAI-compatible client with `base_url = https://api.sprites.dev/v1/gateway/ollama/<CONNECTION_ID>/v1` and a dummy `api_key`.
-- For a URL in the message, fetches the page text first (verify the Sprite has internet access).
-- Prints the reply JSON to stdout, nothing else.
+1. User mentions an installed agent in a channel message or thread reply.
+2. Backend saves the message, pending replies, and queued runs together.
+3. Backend claims the next run and sends the agent settings and bounded thread context to the configured shared Sprite.
+4. The Sprite runs Pi in a dedicated workspace and run directory. Pi uses the Fly OpenAI connector through a per-run local proxy.
+5. The Sprite saves a result for recovery. Backend saves the reply and final run status together, then removes the run directory.
 
 ---
 

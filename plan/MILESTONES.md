@@ -125,6 +125,15 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 
 - Add agent answer controls and queue snapshots. Queue each distinct installed agent mentioned in a message, one at a time per workspace, and save replies in the same thread.
 
+## Hacksgiving follow-up: Built-in demo agents
+
+- Seed Uncle and Reader in the library and auto-install them in every workspace. Remove the retired Ask template and its installations at startup.
+
+## Hacksgiving follow-up: Shared Sprite
+
+- Configure one private Sprite name for the deployment and create it on demand if it is missing. Run queued agents in separate per-run directories and preserve recovery for legacy runs.
+- Show the saved base prompt on installed agent pages in a collapsed section that reads from the workspace on demand.
+
 ## M6: Deploy on Fly (about 2 hours)
 **ORCH** (root files), BE helps with static serving.
 - Hono serves `frontend/dist` with SPA fallback for non-`/api` routes.

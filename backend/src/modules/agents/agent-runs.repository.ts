@@ -76,25 +76,24 @@ export function createAgentRunsRepository(database: Database.Database) {
       (status IN ('queued', 'working') AND json_array_length(steps_json) < 32) OR ? = 1
     )
   `)
-  const next = database.prepare<[], Execution>(`
+  const next = database.prepare<[], Omit<Execution, 'spriteName'>>(`
     SELECT r.id, r.workspace_id AS workspaceId, r.trigger_message_id AS triggerId,
       r.reply_message_id AS replyId, r.agent, COALESCE(r.base_prompt, 'Return a deterministic mock thread reply.') AS basePrompt,
-      r.mode, r.model, r.context_json AS contextJson, r.settings_json AS settingsJson, w.sprite_name AS spriteName, m.channel_id AS channelId,
+      r.mode, r.model, r.context_json AS contextJson, r.settings_json AS settingsJson, m.channel_id AS channelId,
       COALESCE(m.parent_id, m.id) AS threadId, m.body AS request, r.started_at AS startedAt
     FROM agent_runs AS r
-    JOIN workspaces AS w ON w.id = r.workspace_id
     JOIN messages AS m ON m.id = r.trigger_message_id
     WHERE r.status = 'queued' AND NOT EXISTS (
-      SELECT 1 FROM agent_runs WHERE workspace_id = r.workspace_id AND status = 'working'
+      SELECT 1 FROM agent_runs WHERE status = 'working'
     )
     ORDER BY r.rowid LIMIT 1
   `)
-  const claim = database.prepare<[number, string]>("UPDATE agent_runs SET status = 'working', started_at = ? WHERE id = ? AND status = 'queued'")
+  const claim = database.prepare<[number, string, string]>("UPDATE agent_runs SET status = 'working', started_at = ?, sprite_name = ? WHERE id = ? AND status = 'queued'")
   const finish = database.prepare<['completed' | 'failed', string]>(
     "UPDATE agent_runs SET status = ? WHERE id = ? AND status = 'working'",
   )
-  const interrupted = database.prepare<[], { id: string; replyId: string; agent: string; model: string | null; settingsJson: string | null; workspaceId: string; channelId: string; spriteName: string; startedAt: number | null }>(
-    "SELECT r.id, r.reply_message_id AS replyId, r.agent, r.model, r.settings_json AS settingsJson, r.workspace_id AS workspaceId, m.channel_id AS channelId, w.sprite_name AS spriteName, r.started_at AS startedAt " +
+  const interrupted = database.prepare<[], { id: string; replyId: string; agent: string; model: string | null; settingsJson: string | null; workspaceId: string; channelId: string; spriteName: string | null; startedAt: number | null; shared: number }>(
+    "SELECT r.id, r.reply_message_id AS replyId, r.agent, r.model, r.settings_json AS settingsJson, r.workspace_id AS workspaceId, m.channel_id AS channelId, COALESCE(r.sprite_name, w.sprite_name) AS spriteName, r.started_at AS startedAt, r.sprite_name IS NOT NULL AS shared " +
     "FROM agent_runs r JOIN workspaces w ON w.id = r.workspace_id JOIN messages m ON m.id = r.reply_message_id WHERE r.status = 'working'",
   )
 
@@ -109,10 +108,10 @@ export function createAgentRunsRepository(database: Database.Database) {
     appendStep: (id: string, step: RunStep) => appendStep.run(
       JSON.stringify(step), id, Number(step.stage === 'completed' || step.stage === 'failed'),
     ),
-    next: () => database.transaction(() => {
+    next: (spriteName: string) => database.transaction(() => {
       const job = next.get()
       const startedAt = Date.now()
-      return job && claim.run(startedAt, job.id).changes ? { ...job, startedAt } : undefined
+      return job && claim.run(startedAt, spriteName, job.id).changes ? { ...job, startedAt, spriteName } : undefined
     }).immediate(),
     finish: (id: string, status: 'completed' | 'failed') => finish.run(status, id).changes,
     interrupted: () => interrupted.all(),

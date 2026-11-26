@@ -3,7 +3,6 @@ import { createId } from '../../shared/ids.js'
 import type { AgentReplyMeta, RunProgress } from '../../shared/types.js'
 import type { FilesService } from '../files/files.service.js'
 import type { MessagesService } from '../messages/messages.service.js'
-import type { WorkspacesService } from '../workspaces/workspaces.service.js'
 import type { AgentRunsRepository, RunExecution } from './agent-runs.repository.js'
 import type { AgentLibraryService } from './agent-library.service.js'
 import { limitReplyWords, readAgentSettings } from './agent-settings.js'
@@ -12,17 +11,16 @@ import { AgentExecutionError, type AgentContext, type AgentResult, type AgentRun
 const limitWindowMs = 10 * 60 * 1000
 const workspaceLimit = 10
 const clientLimit = 20
-const spriteLimit = 10
 
 export function createAgentRunsService(
   repository: AgentRunsRepository,
   messages: MessagesService,
-  workspaces: WorkspacesService,
   library: AgentLibraryService,
   files: FilesService,
   runner?: AgentRunner,
   signal?: AbortSignal,
   piModel?: string,
+  spriteName?: string,
 ) {
   let scheduled = false
 
@@ -68,25 +66,29 @@ export function createAgentRunsService(
   }
 
   function execute(run: RunExecution, runAgent: AgentRunner) {
-    const location = { runId: run.id, spriteName: run.spriteName, startedAt: run.startedAt }
+    const location = { runId: run.id, spriteName: run.spriteName, startedAt: run.startedAt, workspaceId: run.workspaceId }
     return settle(run, location, async () => {
       report(run.id, { stage: 'working' })
-      const context = run.contextJson ? JSON.parse(run.contextJson) as AgentContext
-        : messages.context(run.channelId, run.threadId, run.triggerId, run.request)
-      const attachments = await files.agentInputs(run.workspaceId, run.channelId, run.threadId)
+      const personaOnly = run.agent === 'uncle'
+      const context = personaOnly
+        ? { root: '', recent: [], request: 'Make a short, playful, passive-aggressive quip about someone asking for help.' }
+        : run.contextJson ? JSON.parse(run.contextJson) as AgentContext
+          : messages.context(run.channelId, run.threadId, run.triggerId, run.request)
+      const attachments = personaOnly ? undefined : await files.agentInputs(run.workspaceId, run.channelId, run.threadId)
       return runAgent({ ...location, agent: run.agent, basePrompt: run.basePrompt,
         mode: run.mode, model: run.model, settings: readAgentSettings(run.settingsJson), context: attachments === undefined ? context : { ...context, attachments } }, signal, (progress) => report(run.id, progress))
     }).finally(schedule)
   }
 
   function schedule() {
-    if (!runner || scheduled || signal?.aborted) return
+    if (!runner || !spriteName || scheduled || signal?.aborted) return
     const runAgent = runner
     scheduled = true
     setTimeout(() => {
       scheduled = false
       if (signal?.aborted) return
-      for (let job = repository.next(); job; job = repository.next()) {
+      const job = repository.next(spriteName)
+      if (job) {
         void execute(job, runAgent).catch(() => {
           console.error('Could not persist the agent run result.')
         })
@@ -96,11 +98,11 @@ export function createAgentRunsService(
 
   for (const run of repository.interrupted()) {
     const recover = runner?.recover
-    if (!recover || run.startedAt === null) {
+    if (!recover || !run.spriteName || run.startedAt === null) {
       finalize(run, 'failed', 'The app restarted during the Sprite run. Mention the agent again to retry.')
       continue
     }
-    const location = { runId: run.id, spriteName: run.spriteName, startedAt: run.startedAt }
+    const location = { runId: run.id, spriteName: run.spriteName, startedAt: run.startedAt, workspaceId: run.shared ? run.workspaceId : undefined }
     void settle(run, location, () => recover(location, signal, (progress) => report(run.id, progress)))
       .finally(schedule).catch(() => console.error('Could not persist the recovered agent result.'))
   }
@@ -120,6 +122,8 @@ export function createAgentRunsService(
           let problem: string | undefined
           if (!runner) {
             problem = 'The agent is unavailable. Set SPRITES_API_TOKEN in backend/.env and restart the backend.'
+          } else if (!spriteName) {
+            problem = 'Set SPRITE_NAME to the name of the shared Fly Sprite and restart the backend.'
           } else if (agent.mode === 'pi' && !piModel) {
             problem = 'Pi is unavailable. Configure the Fly OpenAI connector and model, then restart the backend.'
           } else if (agent.mode !== 'mock' && agent.mode !== 'pi') {
@@ -127,14 +131,12 @@ export function createAgentRunsService(
           } else if (repository.countWorkspace(workspaceId, since) >= workspaceLimit ||
               repository.countClient(clientHash, since) >= clientLimit) {
             problem = 'Too many agent runs. Try again in a few minutes.'
-          } else if (!workspaces.reserveSprite(workspaceId, spriteLimit)) {
-            problem = 'The workspace Sprite limit has been reached.'
           }
 
           const mode = agent.mode === 'pi' ? 'pi' : 'mock'
           const agentReply = messages.createAgentReply(message, agent.name, mode, problem)
           const threadId = parentId ?? message.id
-          const contextJson = mode === 'pi' && !problem
+          const contextJson = mode === 'pi' && agent.name !== 'uncle' && !problem
             ? JSON.stringify(messages.context(channelId, threadId, message.id, body)) : null
           const runId = createId()
           repository.insert({

@@ -10,7 +10,7 @@ export type AgentContext = {
   attachments?: (Attachment & { url: string })[]
 }
 
-export type RunLocation = { runId: string; spriteName: string; startedAt: number | null }
+export type RunLocation = { runId: string; spriteName: string; startedAt: number | null; workspaceId?: string }
 export const runDeadlineMs = 90_000
 
 export type AgentRunner = ((input: RunLocation & {

@@ -1,12 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { workspaceKeys } from '@/features/workspace'
 import type { AgentInfo, AgentTemplate, CreateAgentInput, Workspace } from '@/types/contract'
-import { createAgent, getAgentLibrary, installAgent } from '../api/agent-library.api'
+import { createAgent, getAgentLibrary, getAgentPrompt, installAgent } from '../api/agent-library.api'
 
 const libraryKey = (key: string) => ['agents-library', key] as const
 
 export function useAgentLibrary(key: string) {
   return useQuery({ queryKey: libraryKey(key), queryFn: () => getAgentLibrary(key) })
+}
+
+export function useAgentPrompt(key: string, name: string, open: boolean) {
+  return useQuery({
+    queryKey: ['agent-prompt', key, name],
+    queryFn: () => getAgentPrompt(key, name),
+    enabled: open,
+  })
 }
 
 export function useInstallAgent(key: string, name: string) {

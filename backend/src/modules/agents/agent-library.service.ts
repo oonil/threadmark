@@ -10,8 +10,14 @@ export function createAgentLibraryService(repository: AgentLibraryRepository, ru
   }
 
   return {
+    installDefaults: repository.installDefaults,
     templates: repository.listTemplates,
     installed: (workspaceId: string) => repository.listInstalled(workspaceId).map(describe),
+    prompt(workspaceId: string, slug: string) {
+      const definition = repository.findInstalled(workspaceId, slug)
+      if (!definition) throw new AppError('NOT_FOUND', 'Agent not found')
+      return { basePrompt: definition.basePrompt }
+    },
     create(workspaceId: string, { settings, ...input }: Omit<AgentDefinition, 'mode' | 'settingsJson'> & { settings?: AgentSettings }) {
       const agent = { ...input, mode: 'pi', settingsJson: settings ? JSON.stringify(settings) : null }
       if (!repository.create(workspaceId, agent)) throw new AppError('BAD_REQUEST', 'That mention name is already in use or reserved')

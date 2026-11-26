@@ -24,7 +24,7 @@ const storage = env.BUCKET_NAME && env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCES
     direct: env.TIGRIS_DIRECT_UPLOADS === 'true',
   })
   : undefined
-const app = createApp(database, { storage, agentRunner, piModel: env.OPENAI_BASE_URL && env.OPENAI_MODEL || undefined,
+const app = createApp(database, { storage, agentRunner, spriteName: env.SPRITE_NAME, piModel: env.OPENAI_BASE_URL && env.OPENAI_MODEL || undefined,
   signal: shutdown.signal, trustFlyProxy: Boolean(env.FLY_APP_NAME) })
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, ({ port }) => {

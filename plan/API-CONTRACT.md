@@ -49,7 +49,7 @@ Deleted channels are omitted. The `unsorted` channel appears first. Other channe
 
 ### GET /api/w/:key/agents-library
 
-`200 { "agents": AgentTemplate[] }`. Lists templates and whether each is installed in this workspace. Prompts stay server-side.
+`200 { "agents": AgentTemplate[] }`. Lists built-in templates in demo order: Uncle, Reader. Reports whether each is installed in this workspace. Prompts stay server-side.
 
 ### POST /api/w/:key/agents-library/:name/install
 
@@ -57,7 +57,11 @@ Installs a copy of the selected template in this workspace. Body: none. Returns 
 
 ### POST /api/w/:key/agents
 
-Creates a custom Pi agent in the workspace. Body: `{ "name": string, "displayName": string, "description": string, "basePrompt": string, "settings"?: Partial<AgentSettings> }`. The mention name is 1–40 lowercase letters, digits or internal dashes. Display name is 1–80 characters, description is 1–200, and base prompt is 1–2,000, with surrounding whitespace trimmed. Names are unique within the workspace and library template names are reserved. Returns `201 AgentInfo` with effective settings and without the prompt. Settings default to open scope, 512 output tokens per model call, no reply word cap, and provider-default temperature. Token bounds are 64–2048, word bounds are 10–500 when set, and temperature bounds are 0–2 when set. Strict scope declines requests outside the agent’s base prompt duties. Settings are captured when a run is queued. Invalid or duplicate names and reserved template names return 400 `BAD_REQUEST`.
+Creates a custom Pi agent in the workspace. Body: `{ "name": string, "displayName": string, "description": string, "basePrompt": string, "settings"?: Partial<AgentSettings> }`. The mention name is 1–40 lowercase letters, digits or internal dashes. Display name is 1–80 characters, description is 1–200, and base prompt is 1–2,000, with surrounding whitespace trimmed. Names are unique within the workspace and library template names are reserved. Returns `201 AgentInfo` with effective settings and without the prompt. Settings default to open scope, 512 output tokens per model call, no reply word cap, and provider-default temperature. Token bounds are 64–2048, word bounds are 10–500 when set, and temperature bounds are 0–2 when set. Agents decline unrelated general questions. Strict scope accepts only the duties defined in the base prompt. Open scope also accepts free-form requests about saved content that fit the agent’s instructions. Uncle uses no thread content or tools. Settings are captured when a run is queued. Invalid or duplicate names and reserved template names return 400 `BAD_REQUEST`.
+
+### GET /api/w/:key/agents/:name/prompt
+
+`200 { "basePrompt": string }`. Returns the saved prompt of the installed agent in this workspace, with `Cache-Control: no-store`. Requires a valid workspace key. Returns 404 `NOT_FOUND` if the workspace or installed agent is missing.
 
 ### POST /api/w/:key/channels
 Body: `{ "name": string, "description"?: string }`. Name is 1 to 40 chars, trimmed, lowercase letters/digits/dashes only, and unique among active channels in the workspace. Description is trimmed and limited to 200 chars. Omitted or blank descriptions are returned as `null`.
@@ -98,10 +102,10 @@ Body: none. Returns 204 and hides the message. Deleting a top-level message hide
 
 - Successful agent messages may include run metadata. Duration is measured from the start of execution to the saved result. Older messages or runs without known metadata omit the field or return null.
 
-- When Sprites are configured, an explicit, case-insensitive `@mock` in a channel message or thread reply triggers an installed Mock run inside a real private Fly Sprite. The built-in Mock agent sends the reply to Pi with the configured model and saves Pi’s answer. It uses a short, direct-answer prompt for quick end-to-end checks. Pi can read public HTML and plain-text pages linked in the current thread through its read-only page tool. Unknown or uninstalled mentions remain plain text. A channel invocation saves the message as a thread root and sends the agent reply under that root.
-- The user message and each agent reply and run are saved atomically in the same thread. Limits are applied per run. A run that cannot be admitted gets its own failed reply. The workspace processes admitted runs sequentially in mention order within a message.
+- Explicit case-insensitive mentions in channel messages or thread replies trigger the installed agents on the configured shared private Fly Sprite. A channel invocation places the agent replies under that channel message.
+- The user message and each agent reply and run are saved atomically in the same thread. Limits are applied per run. A run that cannot be admitted gets its own failed reply. The deployment processes admitted runs sequentially in submission order across workspaces.
 - `runStatus` is `queued` or `working` while the agent message is pending, `completed` when it is done, or `failed` on error. Agent replies carry `runMode: "mock"` or `"pi"`. Clients poll every 2 seconds while a displayed run is active.
-- A workspace starts with no installed agents. Resolve each distinct installed agent in first-mention order, ignoring mentions in URLs. Repeated mentions of the same agent queue one run. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenAI connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread, fetch saved public pages, and read or create text attachments when storage is configured.
+- Every workspace starts with Uncle and Reader installed. Existing workspaces receive missing defaults at startup. Resolve each distinct installed agent in first-mention order, ignoring mentions in URLs. Repeated mentions of the same agent queue one run. Unknown and uninstalled mentions remain plain text. The startup migration removes the retired Ask template and its workspace installations. Previous replies and run history remain readable. Installed custom agents use Pi on the shared Sprite through the Fly OpenAI connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread, fetch saved public pages, and read or create text attachments when storage is configured.
 
 ### GET /api/w/:key/notifications
 
@@ -122,7 +126,7 @@ type AgentRun = {
 };
 ```
 
-Run steps are ordered from earliest to latest. They report queue, Sprite, worker, connector, tool, and result events as applicable. On worker disconnect or backend restart, a recoverable run stays working while the backend checks its Sprite for a saved result. Rechecking does not submit the model request again. Older runs may have no steps. Failed runs include the user-facing error. Steps omit prompts, credentials, thread content, and raw provider output.
+Run steps are ordered from earliest to latest. They report queue, Sprite, worker, connector, tool, and result events as applicable. On worker disconnect or backend restart, a recoverable run stays working while the backend checks the Sprite and result path pinned to the run for a saved result. Rechecking does not submit the model request again. Older runs may have no steps. Failed runs include the user-facing error. Steps omit prompts, credentials, thread content, and raw provider output.
 
 ## Frontend routes (client side)
 | URL | Page |
@@ -138,7 +142,8 @@ Run steps are ordered from earliest to latest. They report queue, Sprite, worker
 | `/w/:key/agents/:agentName` | Agent details, availability, and invocation instructions |
 | `/w/:key/how-it-works` | Same guide inside the workspace sidebar and layout |
 | `/w/:key/share` | Share link, copy button, QR code |
-| anything else or bad key | Not found page with a link to `/` |
+| Unknown workspace key | Clear a matching saved shortcut and redirect to `/` |
+| Anything else | Not found page with a link to `/` |
 
 ## Dev and prod wiring
 - Backend dev port: `8787`. Frontend dev port: `5173`, with a Vite proxy `/api` to `http://localhost:8787`.

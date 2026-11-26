@@ -15,6 +15,10 @@ const newAgent = z.object({
 
 export function createAgentLibraryRoutes(library: AgentLibraryService) {
   return new Hono<WorkspaceEnv>()
+    .get('/agents/:name/prompt', (context) => {
+      context.header('Cache-Control', 'no-store')
+      return context.json(library.prompt(context.get('workspaceId'), context.req.param('name')))
+    })
     .post('/agents', validateJson(newAgent, 'Check the agent name, instructions, and advanced settings'), (context) =>
       context.json(library.create(context.get('workspaceId'), context.req.valid('json')), 201))
     .get('/agents-library', (context) => context.json({ agents: library.templates(context.get('workspaceId')) }))

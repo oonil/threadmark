@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS agents_library (
   display_name TEXT NOT NULL,
   description TEXT NOT NULL,
   base_prompt TEXT NOT NULL CHECK (length(base_prompt) BETWEEN 1 AND 2000),
-  mode TEXT NOT NULL
+  mode TEXT NOT NULL,
+  settings_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS agents (
@@ -61,6 +62,7 @@ CREATE TABLE IF NOT EXISTS agent_runs (
   settings_json TEXT,
   steps_json TEXT NOT NULL DEFAULT '[]',
   started_at INTEGER,
+  sprite_name TEXT,
   status TEXT NOT NULL CHECK (status IN ('queued', 'working', 'completed', 'failed')),
   admitted INTEGER NOT NULL CHECK (admitted IN (0, 1)),
   client_hash TEXT NOT NULL,

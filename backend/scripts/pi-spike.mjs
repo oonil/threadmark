@@ -51,7 +51,7 @@ try {
   let name
   try {
     const sprites = database.prepare('SELECT DISTINCT sprite_name AS name FROM workspaces WHERE sprite_name IS NOT NULL').all()
-    name = process.env.PI_SPIKE_SPRITE || (sprites.length === 1 ? sprites[0].name : undefined)
+    name = process.env.PI_SPIKE_SPRITE || process.env.SPRITE_NAME || (sprites.length === 1 ? sprites[0].name : undefined)
   } finally {
     database.close()
   }

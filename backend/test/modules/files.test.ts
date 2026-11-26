@@ -21,7 +21,7 @@ test('uploads a file, scopes it to its message, and saves a thread agent artifac
     expect(context.attachments).toEqual([expect.objectContaining({ filename: 'notes.md', size: 5 })])
     return { reply: 'Saved the action items.', artifact: { filename: 'actions.md', text: 'Send the brief.' } }
   })
-  const app = createApp(database, { storage, agentRunner: runner, signal: stop.signal, piModel: 'test-model' })
+  const app = createApp(database, { storage, agentRunner: runner, signal: stop.signal, piModel: 'test-model', spriteName: 'demo-sprite' })
   async function post(path: string, body?: object) {
     return app.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   }
@@ -54,8 +54,7 @@ test('uploads a file, scopes it to its message, and saves a thread agent artifac
   expect((await post(`${channel}/messages`, { body: '', fileIds: [ticket.id] })).status).toBe(404)
   expect((await app.request(`${files}/${ticket.id}/download`)).status).toBe(302)
   expect((await app.request(`${other.channel}/files/${ticket.id}/download`)).status).toBe(404)
-  expect((await post(`${path}/agents-library/mock/install`)).status).toBe(201)
-  expect((await post(`${channel}/messages`, { body: '@mock create a file', parentId: message.id })).status).toBe(201)
+  expect((await post(`${channel}/messages`, { body: '@reader create a file', parentId: message.id })).status).toBe(201)
   await vi.waitFor(async () => {
     const { messages } = await (await app.request(`${channel}/messages?parentId=${message.id}`)).json()
     const artifact = messages.at(-1)?.attachments?.[0]

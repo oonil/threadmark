@@ -18,9 +18,7 @@ export function HowItWorksContent({ action }: { action: { to: string; label: str
         <li className="pl-2">
           <h2 className="font-semibold">Ask in a thread</h2>
           <p className="mt-1 text-muted-foreground">
-            Open Agent Library and choose Create agent. Use <code>note-helper</code> as the mention name,
-            <strong> Note Helper</strong> as the display name, and “Summarize saved articles” as the description.
-            For the base prompt, enter “Read public pages linked in this thread and summarize them in plain language.”
+            Reader is ready in every workspace. It summarizes a saved link or note in up to 50 words.
             Send the link with this mention, or use it in a reply to a saved article:
           </p>
           <p className="mt-2 rounded-md bg-accent px-3 py-2 font-medium text-accent-foreground">{sampleRequest.body}</p>
@@ -36,7 +34,7 @@ export function HowItWorksContent({ action }: { action: { to: string; label: str
       <section aria-labelledby="fly-workflow-title">
         <h2 id="fly-workflow-title" className="text-xl font-semibold">What runs on Fly</h2>
         <p className="mt-2 text-muted-foreground">
-          The first agent request starts a private Fly Sprite for the workspace. Later requests reuse it.
+          Agent runs share one private Fly Sprite and run one at a time. Each run gets its own working directory.
           Pi reads the thread and any relevant public page linked there, calls the model through the Fly OpenAI
           connector, and sends the answer back to Threadmark. Fly holds the OpenAI key.
         </p>

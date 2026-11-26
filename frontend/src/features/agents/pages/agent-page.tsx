@@ -1,16 +1,18 @@
-import { Bot } from 'lucide-react'
+import { Bot, ChevronRight } from 'lucide-react'
+import { useState } from 'react'
 import { useOutletContext, useParams } from 'react-router'
 import { brand } from '@/app/brand'
 import { Badge } from '@/components/ui/badge'
 import { NotFoundPage } from '@/pages/not-found-page'
 import type { AgentInfo } from '@/types/contract'
 import { MentionChip } from '../components/mention-chip'
+import { useAgentPrompt } from '../hooks/use-agent-library'
 
 export function AgentPage() {
-  const { agentName } = useParams()
+  const { key, agentName } = useParams()
   const { agents } = useOutletContext<{ agents: AgentInfo[] }>()
   const agent = agents.find(({ name }) => name === agentName)
-  if (!agent) return <NotFoundPage title="Agent not found" />
+  if (!agent || !key) return <NotFoundPage title="Agent not found" />
 
   return (
     <main className="min-h-0 min-w-0 flex-1 overflow-auto px-4 py-5 md:px-8 md:py-7">
@@ -29,6 +31,8 @@ export function AgentPage() {
             <p className="mt-1 text-sm text-muted-foreground">{agent.description}</p>
           </div>
         </header>
+
+        <BasePrompt key={`${key}/${agent.name}`} workspaceKey={key} name={agent.name} />
 
         <section className="space-y-2">
           <h2 className="font-semibold">How to use it</h2>
@@ -60,5 +64,26 @@ export function AgentPage() {
         </section>}
       </div>
     </main>
+  )
+}
+
+function BasePrompt({ workspaceKey, name }: { workspaceKey: string; name: string }) {
+  const [open, setOpen] = useState(false)
+  const prompt = useAgentPrompt(workspaceKey, name, open)
+
+  return (
+    <details className="group" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-sm font-semibold [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden className="size-4 group-open:rotate-90" />
+        Base prompt
+      </summary>
+      {open && <div className="mt-2 text-sm">
+        {prompt.isPending && <p role="status" className="text-muted-foreground">Loading base prompt…</p>}
+        {prompt.isError && <p role="alert">
+          Could not load the base prompt. <button className="underline" onClick={() => void prompt.refetch()}>Retry</button>
+        </p>}
+        {prompt.data && <p className="rounded-md bg-muted px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{prompt.data.basePrompt}</p>}
+      </div>}
+    </details>
   )
 }

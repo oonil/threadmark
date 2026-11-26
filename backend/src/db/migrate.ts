@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type Database from 'better-sqlite3'
 import { defaultChannelDescription, defaultChannelName } from '../shared/default-channel.js'
+import { createAgentLibraryRepository } from '../modules/agents/agent-library.repository.js'
 import { createId } from '../shared/ids.js'
 
 export function migrateDatabase(database: Database.Database) {
@@ -70,6 +71,9 @@ export function migrateDatabase(database: Database.Database) {
     if (!runColumns.some(({ name }) => name === 'settings_json')) {
       database.exec('ALTER TABLE agent_runs ADD COLUMN settings_json TEXT')
     }
+    if (!runColumns.some(({ name }) => name === 'sprite_name')) {
+      database.exec('ALTER TABLE agent_runs ADD COLUMN sprite_name TEXT')
+    }
     const singleRun = database.prepare(`
       SELECT 1 FROM pragma_index_list('agent_runs') i JOIN pragma_index_info(i.name) c
       WHERE i.[unique] = 1 GROUP BY i.name HAVING COUNT(*) = 1 AND MAX(c.name) = 'trigger_message_id'
@@ -77,7 +81,7 @@ export function migrateDatabase(database: Database.Database) {
     if (singleRun) {
       // Keep row IDs because the queue uses them to preserve submission order.
       const columns = 'rowid, id, workspace_id, trigger_message_id, reply_message_id, agent, base_prompt, ' +
-        'mode, model, context_json, settings_json, steps_json, started_at, status, admitted, client_hash, created_at'
+        'mode, model, context_json, settings_json, steps_json, started_at, sprite_name, status, admitted, client_hash, created_at'
       database.exec('ALTER TABLE agent_runs RENAME TO agent_runs_legacy')
       database.exec(schema)
       database.exec(`
@@ -100,21 +104,11 @@ export function migrateDatabase(database: Database.Database) {
       database.exec('ALTER TABLE agents ADD COLUMN settings_json TEXT')
     }
 
-    if (database.pragma('user_version', { simple: true }) === 0) {
-      database.prepare(`
-        INSERT INTO agents_library (slug, display_name, description, base_prompt, mode)
-        VALUES ('mock', 'Mock', 'Test the Fly Sprite workflow with a deterministic thread reply.', ?, 'mock')
-        ON CONFLICT(slug) DO NOTHING
-      `).run('Return a deterministic mock reply using the supplied thread context. Do not fetch pages or call a model.')
-      database.pragma('user_version = 1')
+    if (!database.prepare<[], { name: string }>('PRAGMA table_info(agents_library)').all()
+      .some(({ name }) => name === 'settings_json')) {
+      database.exec('ALTER TABLE agents_library ADD COLUMN settings_json TEXT')
     }
-
-    const mockDescription = 'Send a quick test message through Pi and the configured model.'
-    const oldMockDescription = 'Test the Fly Sprite workflow with a deterministic thread reply.'
-    database.prepare("UPDATE agents_library SET description = ? WHERE slug = 'mock' AND description = ?")
-      .run(mockDescription, oldMockDescription)
-    database.prepare("UPDATE agents SET description = ? WHERE library_slug = 'mock' AND description = ?")
-      .run(mockDescription, oldMockDescription)
+    createAgentLibraryRepository(database).seedDefaults()
 
     const missingDefaults = database.prepare<[string], { id: string }>(`
       SELECT id FROM workspaces AS w WHERE NOT EXISTS (

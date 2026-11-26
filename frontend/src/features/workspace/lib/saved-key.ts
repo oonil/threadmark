@@ -15,3 +15,11 @@ export function saveWorkspace(key: string) {
     // A workspace is still available through its URL.
   }
 }
+
+export function forgetSavedWorkspace(key: string) {
+  try {
+    if (localStorage.getItem(storageName) === key) localStorage.removeItem(storageName)
+  } catch {
+    // The redirect still works when storage is unavailable.
+  }
+}

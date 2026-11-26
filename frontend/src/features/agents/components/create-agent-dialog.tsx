@@ -74,7 +74,7 @@ function CreateAgentForm({ workspaceKey, onClose }: { workspaceKey: string; onCl
               <option value="open">Open</option>
               <option value="strict">Strict</option>
             </select>
-            <p id="agent-answer-scope-hint" className="text-xs text-muted-foreground">Strict limits answers to the duties in the base prompt.</p>
+            <p id="agent-answer-scope-hint" className="text-xs text-muted-foreground">Strict follows the duties in the base prompt. Open allows flexible requests about saved content.</p>
           </div>
           <div className="grid gap-1.5">
             <label htmlFor="agent-output-tokens" className="font-medium">Max output tokens</label>

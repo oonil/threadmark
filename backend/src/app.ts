@@ -32,15 +32,16 @@ export function createApp(database: Database.Database, options: {
   storage?: FileStorage
   agentRunner?: AgentRunner
   piModel?: string
+  spriteName?: string
   signal?: AbortSignal
   trustFlyProxy?: boolean
 } = {}) {
   const channels = createChannelsService(createChannelsRepository(database))
-  const workspaces = createWorkspacesService(createWorkspacesRepository(database), channels)
+  const library = createAgentLibraryService(createAgentLibraryRepository(database), Boolean(options.agentRunner && options.spriteName), options.piModel)
+  const workspaces = createWorkspacesService(createWorkspacesRepository(database), channels, library.installDefaults)
   const messages = createMessagesService(createMessagesRepository(database))
-  const library = createAgentLibraryService(createAgentLibraryRepository(database), Boolean(options.agentRunner), options.piModel)
   const files = createFilesService(createFilesRepository(database), options.storage, options.signal)
-  const runs = createAgentRunsService(createAgentRunsRepository(database), messages, workspaces, library, files, options.agentRunner, options.signal, options.piModel)
+  const runs = createAgentRunsService(createAgentRunsRepository(database), messages, library, files, options.agentRunner, options.signal, options.piModel, options.spriteName)
   const workspaceController = createWorkspacesController(workspaces, channels, library.installed, files.enabled)
 
   const workspace = new Hono<WorkspaceEnv>()

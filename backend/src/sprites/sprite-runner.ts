@@ -21,31 +21,37 @@ const piResultSchema = z.object({
 type Report = (progress: RunProgress) => void
 const eventPrefix = 'threadmark-event '
 const workerEvent = z.object({
-  stage: z.enum(['pi_started', 'model_requested', 'model_responded', 'read_thread', 'list_saved_links',
-    'reading_saved_page', 'read_saved_page', 'list_attachments', 'read_attachment', 'write_attachment', 'saved_page_failed', 'pi_finished', 'pi_start_failed', 'connector_timeout', 'connector_stream_interrupted', 'connector_unreachable', 'invalid_model_request', 'request_limit']),
+  stage: z.enum(['pi_installing', 'pi_started', 'model_requested', 'model_responded', 'read_thread', 'list_saved_links',
+    'reading_saved_page', 'read_saved_page', 'list_attachments', 'read_attachment', 'write_attachment', 'saved_page_failed', 'pi_finished', 'pi_start_failed', 'connector_timeout', 'connector_stream_interrupted', 'connector_unreachable', 'invalid_model_request', 'request_limit', 'checking_scope', 'outside_scope', 'scope_check_failed']),
   statusCode: z.number().int().min(100).max(599).optional(),
 })
 const resultPath = `
-const [runId] = process.argv.slice(1)
-if (!/^[A-Za-z0-9_-]{12}$/.test(runId)) throw new Error('Invalid run ID')
+const [runId, , workspaceId] = process.argv.slice(1)
+if (!/^[A-Za-z0-9_-]{12}$/.test(runId) || (workspaceId && !/^[A-Za-z0-9_-]{12}$/.test(workspaceId))) {
+  throw new Error('Invalid run location')
+}
 const dir = homedir() + '/.threadmark'
-const resultDir = dir + '/results-v1'
-const resultPath = resultDir + '/' + runId + '.json'
+const runDirectory = workspaceId ? dir + '/workspaces/' + workspaceId + '/runs/' + runId : undefined
+const resultDir = runDirectory ?? dir + '/results-v1'
+const resultPath = runDirectory ? runDirectory + '/result.json' : resultDir + '/' + runId + '.json'
 `
 
 const resultCommand = `
-import { readFile, unlink } from 'node:fs/promises'
+import { readFile, rm, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 ${resultPath}
 try {
-  if (process.argv[2] === 'remove') await unlink(resultPath)
-  else process.stdout.write(await readFile(resultPath, 'utf8'))
+  if (process.argv[2] === 'remove') {
+    if (runDirectory) await rm(runDirectory, { recursive: true, force: true })
+    else await unlink(resultPath)
+  } else process.stdout.write(await readFile(resultPath, 'utf8'))
 } catch (error) {
   if (error.code !== 'ENOENT') throw error
 }
 `
 
 const bootstrap = `
+import { spawnSync } from 'node:child_process'
 import { mkdir, rename, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
@@ -69,9 +75,19 @@ try {
   await rename(temporary, file)
 }
 const worker = await import(pathToFileURL(file).href)
-const { code, stopReason, reply, status, failure, artifact } = await worker.runPiTask(
-  payload, event => console.error(${JSON.stringify(eventPrefix)} + JSON.stringify(event)),
+process.env.PATH = dir + '/runtime/bin:' + process.env.PATH
+const piAvailable = () => spawnSync('pi', ['--version'], { stdio: 'ignore', timeout: 5_000 }).status === 0
+let ready = piAvailable()
+if (!ready) {
+  console.error(${JSON.stringify(eventPrefix)} + JSON.stringify({ stage: 'pi_installing' }))
+  const install = spawnSync('npm', ['install', '--global', '--prefix', dir + '/runtime', '--ignore-scripts',
+    '--no-audit', '--no-fund', '@earendil-works/pi-coding-agent@1.5.1'], { stdio: 'ignore', timeout: 45_000, killSignal: 'SIGKILL' })
+  ready = install.status === 0 && piAvailable()
+}
+const { code, stopReason, reply, status, failure, artifact } = ready ? await worker.runPiTask(
+  { ...payload, runDirectory }, event => console.error(${JSON.stringify(eventPrefix)} + JSON.stringify(event)),
 ).catch(() => ({ code: null, stopReason: null, reply: '', status: null, failure: 'worker_failed', artifact: undefined }))
+  : { code: null, stopReason: null, reply: '', status: null, failure: 'pi_install_failed', artifact: undefined }
 const completed = code === 0 && stopReason === 'stop' && Boolean(reply)
 const result = JSON.stringify({
   version: 1, runId, code, stopReason, status, failure, reply: completed ? reply : '', artifact: completed ? artifact : undefined,
@@ -88,18 +104,21 @@ export interface SpriteTransport {
 }
 
 async function privateSprite(client: SpritesClient, name: string, report?: Report) {
-  try {
-    const sprite = await client.getSprite(name)
-    if (sprite.urlSettings?.auth !== 'sprite') throw new Error('Expected a private Sprite')
+  const sprite = await client.getSprite(name).then(sprite => {
     report?.({ stage: 'sprite_reused' })
     return sprite
-  } catch (error) {
+  }, async error => {
     if (!(error instanceof APIError) || error.statusCode !== 404) throw error
     report?.({ stage: 'sprite_provisioning' })
-    const sprite = await client.createSprite(name, { urlSettings: { auth: 'sprite', privateAccess: 'admins' } })
-    report?.({ stage: 'sprite_created' })
-    return sprite
-  }
+    try {
+      return await client.createSprite(name, { urlSettings: { auth: 'sprite' } })
+    } catch (creationError) {
+      if (!(creationError instanceof APIError) || creationError.statusCode !== 409) throw creationError
+      return client.getSprite(name)
+    }
+  })
+  if (sprite.urlSettings?.auth !== 'sprite') throw new Error('Expected a private Sprite')
+  return sprite
 }
 
 function runWorker(sprite: Sprite, location: RunLocation, payload: string, signal?: AbortSignal, report?: Report) {
@@ -109,7 +128,7 @@ function runWorker(sprite: Sprite, location: RunLocation, payload: string, signa
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline
   stop.throwIfAborted()
   return new Promise<string>((resolve, reject) => {
-    const args = ['--input-type=module', '-e', bootstrap, location.runId, workerVersion]
+    const args = ['--input-type=module', '-e', bootstrap, location.runId, workerVersion, location.workspaceId ?? '']
     const command = sprite.spawn('node', args)
     let output = ''
     const fail = () => {
@@ -190,7 +209,9 @@ function completedReply(result: z.infer<typeof piResultSchema>) {
   }
   if (result.failure === 'openrouter_key_limit') throw new AgentExecutionError('OpenRouter rejected the connector key’s spending limit.')
   if (result.failure === 'openrouter_training_policy') throw new AgentExecutionError('OpenRouter blocked this provider under your privacy settings.')
+  if (result.failure === 'scope_check_failed') throw new AgentExecutionError('Could not verify whether this request fits the agent’s role.')
   if (result.failure === 'worker_failed') throw new AgentExecutionError('The Sprite worker failed before Pi produced an answer.')
+  if (result.failure === 'pi_install_failed') throw new AgentExecutionError('The shared Sprite could not install Pi.')
   if (result.failure === 'pi_start_failed') throw new AgentExecutionError('Pi could not start inside the Sprite.')
   if (result.failure === 'request_limit') throw new AgentExecutionError('Pi reached its model request limit before answering.')
   if (result.failure === 'invalid_model_request') throw new AgentExecutionError('Pi sent an unsupported model or tool request.')
@@ -219,7 +240,7 @@ export function createFlyAgentRunner(token: string, openAIBaseUrl?: string): Age
     const sprite = await recoveryClient.getSprite(location.spriteName)
     signal?.throwIfAborted()
     if (sprite.urlSettings?.auth !== 'sprite') throw new Error('Expected a private Sprite')
-    const result = await sprite.execFile('node', ['--input-type=module', '-e', resultCommand, location.runId, operation], {
+    const result = await sprite.execFile('node', ['--input-type=module', '-e', resultCommand, location.runId, operation, location.workspaceId ?? ''], {
       signal, maxBuffer: 500_000,
     })
     if (result.exitCode !== 0) throw new Error('Could not access the saved Sprite result')
@@ -236,7 +257,7 @@ export function createFlyAgentRunner(token: string, openAIBaseUrl?: string): Age
     signal?.throwIfAborted()
     report?.({ stage: 'sprite_connecting' })
     const sprite = await privateSprite(client, input.spriteName, report).catch(() => {
-      throw new AgentExecutionError('The backend could not connect to or provision the private Sprite.')
+      throw new AgentExecutionError('Could not access or create the private shared Sprite. Check SPRITE_NAME and the Sprites token permissions.')
     })
     let result
     try {
@@ -246,7 +267,7 @@ export function createFlyAgentRunner(token: string, openAIBaseUrl?: string): Age
         basePrompt: input.mode === 'mock'
           ? 'Answer the user directly and briefly. Do not use tools for simple greetings or questions about your capabilities.'
           : input.basePrompt,
-        context: input.context, settings: input.settings,
+        context: input.context, settings: input.settings, personaOnly: input.agent === 'uncle',
       }), signal, report)
       result = parseResult(raw, input.runId)
     } catch {

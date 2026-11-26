@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { useNavigate } from 'react-router'
 import { notificationsKey } from '@/features/notifications'
 import { workspacePath } from '@/app/paths'
+import { ApiError } from '@/lib/http'
 import type { Channel, Workspace } from '@/types/contract'
 import { createWorkspace, getWorkspace } from '../api/workspace.api'
 import { saveWorkspace } from '../lib/saved-key'
@@ -16,7 +17,10 @@ const workspaceQuery = (key: string) => queryOptions({
 })
 
 export function useWorkspace(key: string) {
-  return useQuery(workspaceQuery(key))
+  return useQuery({
+    ...workspaceQuery(key),
+    retry: (attempt, error) => !(error instanceof ApiError && error.status === 404) && attempt < 3,
+  })
 }
 
 export function useCreateWorkspace() {

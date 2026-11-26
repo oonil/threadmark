@@ -10,7 +10,7 @@ export const getMessages = (key: string, channelId: string, parentId?: string) =
   )
 
 export const postMessage = (key: string, channelId: string, body: string, parentId?: string, fileIds?: string[]) =>
-  request<{ message: Message; agentReply: Message | null }>(messagesPath(key, channelId), json({ body, parentId, fileIds }))
+  request<{ message: Message; agentReply: Message | null; agentReplies: Message[] }>(messagesPath(key, channelId), json({ body, parentId, fileIds }))
 
 export const deleteMessage = (key: string, channelId: string, messageId: string) =>
   request<void>(`${messagesPath(key, channelId)}/${encodeURIComponent(messageId)}`, { method: 'DELETE' })

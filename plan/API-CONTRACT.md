@@ -79,7 +79,8 @@ Query: `parentId` (optional). All message endpoints return 404 `NOT_FOUND` if th
 
 ### POST /api/w/:key/channels/:channelId/messages
 Body: `{ "body": string, "parentId"?: string, "fileIds"?: string[] }` (body up to 8000 chars).
-`201 { "message": Message, "agentReply": Message | null }`
+`201 { "message": Message, "agentReply": Message | null, "agentReplies": Message[] }`
+- Agent replies are returned in mention order. The legacy agentReply field is the first reply or null.
 - Without Sprites configuration, an explicit mention of an installed agent in a channel message or thread reply saves the user message and returns an agent reply with a setup error and a failed run. No Sprite is allocated.
 
 ### DELETE /api/w/:key/channels/:channelId/messages/:messageId
@@ -98,9 +99,9 @@ Body: none. Returns 204 and hides the message. Deleting a top-level message hide
 - Successful agent messages may include run metadata. Duration is measured from the start of execution to the saved result. Older messages or runs without known metadata omit the field or return null.
 
 - When Sprites are configured, an explicit, case-insensitive `@mock` in a channel message or thread reply triggers an installed Mock run inside a real private Fly Sprite. The built-in Mock agent sends the reply to Pi with the configured model and saves Pi’s answer. It uses a short, direct-answer prompt for quick end-to-end checks. Pi can read public HTML and plain-text pages linked in the current thread through its read-only page tool. Unknown or uninstalled mentions remain plain text. A channel invocation saves the message as a thread root and sends the agent reply under that root.
-- The user message, agent reply, and queued run are saved atomically. `agentReply` uses the same thread root as the user reply. A rate limit or Sprite cap preserves the user message and creates a failed run and an error reply.
+- The user message and each agent reply and run are saved atomically in the same thread. Limits are applied per run. A run that cannot be admitted gets its own failed reply. The workspace processes admitted runs sequentially in mention order within a message.
 - `runStatus` is `queued` or `working` while the agent message is pending, `completed` when it is done, or `failed` on error. Agent replies carry `runMode: "mock"` or `"pi"`. Clients poll every 2 seconds while a displayed run is active.
-- A workspace starts with no installed agents. Resolve at most one distinct installed agent in each channel message or reply, ignoring mentions in URLs. Repeated mentions of the same agent queue one run. Multiple distinct installed mentions return 400 before saving the message or any run. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenAI connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread, fetch saved public pages, and read or create text attachments when storage is configured.
+- A workspace starts with no installed agents. Resolve each distinct installed agent in first-mention order, ignoring mentions in URLs. Repeated mentions of the same agent queue one run. Unknown and uninstalled mentions remain plain text. Existing Reader replies and history remain readable. Installed custom agents use Pi on the workspace Sprite through the Fly OpenAI connector. Model, prompt, and bounded thread context are captured at queue time. Pi can read the supplied thread, fetch saved public pages, and read or create text attachments when storage is configured.
 
 ### GET /api/w/:key/notifications
 

@@ -6,7 +6,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { MentionPicker } from '@/features/agents'
 import { cn } from '@/lib/utils'
 import type { AgentInfo } from '@/types/contract'
-import { installedMentionCount, isAgentMention, splitMessageTokens } from '../lib/message-tokens'
+import { isAgentMention, splitMessageTokens } from '../lib/message-tokens'
 
 const composerText = 'px-3 py-2 text-base leading-6 md:text-sm md:leading-5'
 
@@ -40,8 +40,7 @@ export function ComposerField({ agents = [], channelName, reply = false, pending
   const selectedIndex = matching.length ? Math.min(active, matching.length - 1) : 0
   const quickAgents = reply ? agents.filter(({ available }) => available !== false).slice(0, 3) : []
   const label = reply ? 'Reply' : 'Message'
-  const tooManyAgents = installedMentionCount(body, agents) > 1
-  const canSend = (Boolean(body.trim()) || hasAttachments) && !pending && !tooManyAgents
+  const canSend = (Boolean(body.trim()) || hasAttachments) && !pending
   const tokens = splitMessageTokens(body)
   const hasHighlight = tokens.some((token, index) => index % 2 === 1 && isAgentMention(token, agents))
 
@@ -163,7 +162,6 @@ export function ComposerField({ agents = [], channelName, reply = false, pending
       <p className="mt-1 hidden text-right text-xs text-muted-foreground md:block">
         Enter to send · Shift+Enter for a new line
       </p>
-      {tooManyAgents && <p role="alert" className="mt-2 text-sm text-destructive">Mention only one installed agent per message.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
     </form>
   )

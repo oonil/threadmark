@@ -27,14 +27,14 @@ export function createAgentLibraryService(repository: AgentLibraryRepository, ru
     },
     mentioned(workspaceId: string, body: string) {
       const text = body.replace(/https?:\/\/[^\s<>"']+/gi, ' ')
-      let agent: AgentDefinition | undefined
+      const agents = new Map<string, AgentDefinition>()
       for (const [, name] of text.matchAll(/(?<![\p{L}\p{N}_@.-])@([a-z0-9-]+)(?![\p{L}\p{N}_-])/giu)) {
-        const definition = repository.findInstalled(workspaceId, name.toLowerCase())
-        if (!definition) continue
-        if (agent && agent.name !== definition.name) throw new AppError('BAD_REQUEST', 'Mention only one installed agent per message')
-        agent = definition
+        const slug = name.toLowerCase()
+        if (agents.has(slug)) continue
+        const definition = repository.findInstalled(workspaceId, slug)
+        if (definition) agents.set(slug, definition)
       }
-      return agent
+      return [...agents.values()]
     },
   }
 }

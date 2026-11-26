@@ -109,42 +109,45 @@ export function createAgentRunsService(
   return {
     notifications: repository.notifications,
     post(workspaceId: string, channelId: string, parentId: string | null, body: string, clientAddress: string, fileIds: string[] = []) {
-      const agent = library.mentioned(workspaceId, body)
+      const agents = library.mentioned(workspaceId, body)
       const response = repository.transaction(() => {
         const message = messages.create(channelId, parentId, body)
         if (fileIds.length) message.attachments = files.attach(workspaceId, channelId, message.id, fileIds)
-        if (!agent) return { message, agentReply: null }
+        if (!agents.length) return { message, agentReply: null, agentReplies: [] }
         const clientHash = createHash('sha256').update(clientAddress).digest('hex')
         const since = new Date(Date.now() - limitWindowMs).toISOString()
-        let problem: string | undefined
-        if (!runner) {
-          problem = 'The agent is unavailable. Set SPRITES_API_TOKEN in backend/.env and restart the backend.'
-        } else if (agent.mode === 'pi' && !piModel) {
-          problem = 'Pi is unavailable. Configure the Fly OpenAI connector and model, then restart the backend.'
-        } else if (agent.mode !== 'mock' && agent.mode !== 'pi') {
-          problem = 'This agent execution mode is unavailable.'
-        } else if (repository.countWorkspace(workspaceId, since) >= workspaceLimit ||
-            repository.countClient(clientHash, since) >= clientLimit) {
-          problem = 'Too many agent runs. Try again in a few minutes.'
-        } else if (!workspaces.reserveSprite(workspaceId, spriteLimit)) {
-          problem = 'The workspace Sprite limit has been reached.'
-        }
+        const agentReplies = agents.map((agent) => {
+          let problem: string | undefined
+          if (!runner) {
+            problem = 'The agent is unavailable. Set SPRITES_API_TOKEN in backend/.env and restart the backend.'
+          } else if (agent.mode === 'pi' && !piModel) {
+            problem = 'Pi is unavailable. Configure the Fly OpenAI connector and model, then restart the backend.'
+          } else if (agent.mode !== 'mock' && agent.mode !== 'pi') {
+            problem = 'This agent execution mode is unavailable.'
+          } else if (repository.countWorkspace(workspaceId, since) >= workspaceLimit ||
+              repository.countClient(clientHash, since) >= clientLimit) {
+            problem = 'Too many agent runs. Try again in a few minutes.'
+          } else if (!workspaces.reserveSprite(workspaceId, spriteLimit)) {
+            problem = 'The workspace Sprite limit has been reached.'
+          }
 
-        const mode = agent.mode === 'pi' ? 'pi' : 'mock'
-        const agentReply = messages.createAgentReply(message, agent.name, mode, problem)
-        const threadId = parentId ?? message.id
-        const contextJson = mode === 'pi' && !problem
-          ? JSON.stringify(messages.context(channelId, threadId, message.id, body)) : null
-        if (parentId === null) message.replyCount = 1
-        const runId = createId()
-        repository.insert({
-          id: runId, agent: agent.name, basePrompt: agent.basePrompt, mode,
-          model: piModel ?? null, contextJson, settingsJson: JSON.stringify(readAgentSettings(agent.settingsJson)),
-          workspaceId, triggerId: message.id, replyId: agentReply.id,
-          status: problem ? 'failed' : 'queued', clientHash, createdAt: agentReply.createdAt,
+          const mode = agent.mode === 'pi' ? 'pi' : 'mock'
+          const agentReply = messages.createAgentReply(message, agent.name, mode, problem)
+          const threadId = parentId ?? message.id
+          const contextJson = mode === 'pi' && !problem
+            ? JSON.stringify(messages.context(channelId, threadId, message.id, body)) : null
+          const runId = createId()
+          repository.insert({
+            id: runId, agent: agent.name, basePrompt: agent.basePrompt, mode,
+            model: piModel ?? null, contextJson, settingsJson: JSON.stringify(readAgentSettings(agent.settingsJson)),
+            workspaceId, triggerId: message.id, replyId: agentReply.id,
+            status: problem ? 'failed' : 'queued', clientHash, createdAt: agentReply.createdAt,
+          })
+          report(runId, { stage: problem ? 'failed' : 'queued' })
+          return agentReply
         })
-        report(runId, { stage: problem ? 'failed' : 'queued' })
-        return { message, agentReply }
+        if (parentId === null) message.replyCount = agentReplies.length
+        return { message, agentReply: agentReplies[0], agentReplies }
       })
       schedule()
       return response

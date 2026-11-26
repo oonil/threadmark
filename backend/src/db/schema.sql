@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS agents (
 CREATE TABLE IF NOT EXISTS agent_runs (
   id TEXT PRIMARY KEY NOT NULL,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id),
-  trigger_message_id TEXT NOT NULL UNIQUE REFERENCES messages(id),
+  trigger_message_id TEXT NOT NULL REFERENCES messages(id),
   reply_message_id TEXT NOT NULL UNIQUE REFERENCES messages(id),
   agent TEXT NOT NULL,
   base_prompt TEXT,
@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS agent_runs (
   created_at TEXT NOT NULL
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS agent_runs_by_trigger_agent ON agent_runs (trigger_message_id, agent);
 CREATE INDEX IF NOT EXISTS agent_runs_by_workspace ON agent_runs (workspace_id, created_at);
 CREATE INDEX IF NOT EXISTS agent_runs_by_client ON agent_runs (client_hash, created_at);
 CREATE UNIQUE INDEX IF NOT EXISTS agent_runs_one_working_per_workspace

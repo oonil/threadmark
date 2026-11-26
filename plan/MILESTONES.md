@@ -123,7 +123,7 @@ Build and verify the core workspace in M2 and M3 before introducing agents. The 
 
 ## Hacksgiving follow-up: Agent settings and channel mentions
 
-- Add agent answer controls and queue snapshots. Accept one installed agent per message and save replies to channel invocations in their threads.
+- Add agent answer controls and queue snapshots. Queue each distinct installed agent mentioned in a message, one at a time per workspace, and save replies in the same thread.
 
 ## M6: Deploy on Fly (about 2 hours)
 **ORCH** (root files), BE helps with static serving.

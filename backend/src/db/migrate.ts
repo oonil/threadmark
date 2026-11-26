@@ -70,6 +70,22 @@ export function migrateDatabase(database: Database.Database) {
     if (!runColumns.some(({ name }) => name === 'settings_json')) {
       database.exec('ALTER TABLE agent_runs ADD COLUMN settings_json TEXT')
     }
+    const singleRun = database.prepare(`
+      SELECT 1 FROM pragma_index_list('agent_runs') i JOIN pragma_index_info(i.name) c
+      WHERE i.[unique] = 1 GROUP BY i.name HAVING COUNT(*) = 1 AND MAX(c.name) = 'trigger_message_id'
+    `).get()
+    if (singleRun) {
+      // Keep row IDs because the queue uses them to preserve submission order.
+      const columns = 'rowid, id, workspace_id, trigger_message_id, reply_message_id, agent, base_prompt, ' +
+        'mode, model, context_json, settings_json, steps_json, started_at, status, admitted, client_hash, created_at'
+      database.exec('ALTER TABLE agent_runs RENAME TO agent_runs_legacy')
+      database.exec(schema)
+      database.exec(`
+        INSERT INTO agent_runs (${columns}) SELECT ${columns} FROM agent_runs_legacy;
+        DROP TABLE agent_runs_legacy;
+      `)
+      database.exec(schema)
+    }
     const agentColumns = database.prepare<[], { name: string; notnull: number }>('PRAGMA table_info(agents)').all()
     if (agentColumns.some(({ name, notnull }) => name === 'library_slug' && notnull)) {
       database.exec('ALTER TABLE agents RENAME TO agents_legacy')

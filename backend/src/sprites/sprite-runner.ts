@@ -8,7 +8,6 @@ import { AgentExecutionError, runDeadlineMs, type AgentRunner, type RunLocation 
 
 const workerSource = readFileSync(new URL('./pi-worker.mjs', import.meta.url), 'utf8')
 const workerVersion = createHash('sha256').update(workerSource).digest('hex').slice(0, 16)
-const resultSchema = z.object({ reply: z.string().min(1).max(4_000) })
 const piResultSchema = z.object({
   version: z.literal(1), runId: z.string(),
   reply: z.string().max(4_000), status: z.number().int().min(100).max(599).nullable(), failure: z.string().nullable(),
@@ -98,10 +97,6 @@ await writeFile(temporary, result, { mode: 0o600 })
 await rename(temporary, resultPath)
 console.log(result)
 `
-
-export interface SpriteTransport {
-  execute(name: string, payload: string, signal?: AbortSignal, report?: Report): Promise<string>
-}
 
 async function privateSprite(client: SpritesClient, name: string, report?: Report) {
   const sprite = await client.getSprite(name).then(sprite => {
@@ -282,11 +277,4 @@ export function createFlyAgentRunner(token: string, openAIBaseUrl?: string): Age
     })
   }
   return run
-}
-
-export function createSpriteRunner(transport: SpriteTransport): AgentRunner {
-  return async ({ spriteName, agent, basePrompt, mode, context }, signal, report) => {
-    const result = await transport.execute(spriteName, JSON.stringify({ agent, basePrompt, mode, context }), signal, report)
-    return resultSchema.parse(JSON.parse(result)).reply
-  }
 }

@@ -11,8 +11,7 @@
     "build": "tsc -p tsconfig.build.json && cp src/db/schema.sql dist/db/schema.sql && cp src/sprites/pi-worker.mjs dist/sprites/pi-worker.mjs",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "spike:pi": "node scripts/pi-spike.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1177.0",

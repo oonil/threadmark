@@ -9,11 +9,6 @@ import { NotFoundPage } from '@/pages/not-found-page'
 import { howItWorksPath } from './paths'
 
 export const router = createBrowserRouter([
-  ...(import.meta.env.DEV ? [{
-    path: '/dev/preview',
-    hydrateFallbackElement: <p role="status" className="p-6">Loading preview…</p>,
-    lazy: async () => ({ Component: (await import('@/dev/preview-page')).PreviewPage }),
-  }] : []),
   { path: '/', element: <LandingPage /> },
   { path: howItWorksPath, element: <PublicHowItWorksPage /> },
   { path: '/join', element: <JoinPage /> },

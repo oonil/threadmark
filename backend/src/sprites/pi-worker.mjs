@@ -8,13 +8,6 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
 const baseTools = ['read_thread', 'list_saved_links', 'read_saved_page']
-const evidence = 'Threadmark checkpoint 7421'
-const probeContext = {
-  root: 'Deployment decision: use the verified '.concat(evidence, ' for the demo.'),
-  recent: ['Demo reference: https://example.com/threadmark-demo'],
-  request: 'Use read_thread and list_saved_links. Return the exact checkpoint and the saved URL.',
-}
-
 const extension = String.raw`
 import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
@@ -392,7 +385,7 @@ export async function runPiTask({ baseUrl, model, basePrompt, context, settings 
       if (allowed === false) report({ stage: 'outside_scope' })
       return {
         code: allowed === false ? 0 : null, status: null, stopReason: allowed === false ? 'stop' : null,
-        failure: allowed === false ? null : 'scope_check_failed', usedTools: [],
+        failure: allowed === false ? null : 'scope_check_failed',
         reply: allowed === false ? 'That request is outside my assigned role.' : '',
       }
     }
@@ -421,8 +414,6 @@ export async function runPiTask({ baseUrl, model, basePrompt, context, settings 
     const decoded = events.split('\n').flatMap(line => {
       try { return [JSON.parse(line)] } catch { return [] }
     })
-    const usedTools = [...new Set(decoded.filter(event => event.type === 'tool_execution_end'
-      && !event.isError).map(event => event.toolName))]
     const assistant = decoded.filter(event => event.type === 'message_end' && event.message?.role === 'assistant').at(-1)
     let answer = assistant?.message?.content?.filter(item => item.type === 'text').map(item => item.text).join(' ') ?? ''
     if (personaOnly) {
@@ -433,7 +424,7 @@ export async function runPiTask({ baseUrl, model, basePrompt, context, settings 
       .then(JSON.parse, error => { if (error.code !== 'ENOENT') throw error })
     return {
       artifact,
-      mode: 'live', code, requests: stats.requests, ...stats.latest, usedTools,
+      code, ...stats.latest,
       reply: answer.trim().slice(0, 4000),
       stopReason: assistant?.message?.stopReason ?? null,
     }
@@ -446,13 +437,4 @@ export async function runPiTask({ baseUrl, model, basePrompt, context, settings 
         .map(filename => rm(join(directory, filename), { force: true })))
     }
   }
-}
-
-export async function runProbe(config) {
-  const { reply, ...result } = await runPiTask({
-    ...config, basePrompt: 'You are a Threadmark assistant.', context: probeContext,
-  })
-  const checkpointFound = /\b7421\b/.test(reply)
-  const savedLinkFound = reply.includes('https://example.com/threadmark-demo')
-  return { ...result, checkpointFound, savedLinkFound, grounded: checkpointFound && savedLinkFound }
 }

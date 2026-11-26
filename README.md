@@ -1,43 +1,36 @@
 # Threadmark
- 
-A Slack-like workspace for one person. Save links, notes and files in channels, then `@mention` an agent to work on them. The agent's reply lands in the same thread.
- 
-Built for Fly.io Hacksgiving.
- 
-## What does it do?
-- Create a workspace and get a secret link. Open it on any device (QR code included).
-- Make channels, post links, notes and files, reply in threads.
-- Mention an agent:
-  - `@reader` summarizes a saved link, note or file in 50 words.
-  - `@uncle` answers everything rudely and passive-aggressively. For fun.
-- Each reply shows which model ran and how long it took.
-## How does it run on Fly?
-```
-Browser -> Fly App (Hono + React) -> Fly Sprite (runs the agent) -> OpenAI connector -> model
-              |            |
-   SQLite on a Fly Volume  Tigris bucket (uploaded files)
-```
-- The **Fly App** serves the frontend and API, keeps messages in SQLite on a **Volume**, and stores uploaded files in a **Tigris** bucket.
-- Agents run on a shared **Sprite**. It gets a prompt, calls the model, and returns text.
-- Model access goes through a **Sprites connector** (OpenAI), so the API key never enters the Sprite.
-## Stack
-- **Frontend:** React, TypeScript, Vite, react-router, Tailwind, shadcn/ui, TanStack Query
-- **Backend:** Node 24, Hono, TypeScript, SQLite (better-sqlite3), zod
-- **Fly:** Machines, Volumes, Sprites (`@fly/sprites`), Connectors (OpenAI), Tigris object storage
+
+Threadmark is a personal workspace for links, notes, and files. Organize what you save in channels, mention an agent, and keep its answer in the same thread. Built for Fly.io Hacksgiving.
+
+![A saved article and an agent summary side by side in Threadmark](docs/threadmark-demo.png)
+
+*Example workspace with a custom summarization agent.*
+
+## Try it
+
+1. Create a workspace and save an article in a channel.
+2. Mention `@reader` to summarize it in up to 50 words. Add `@uncle` for a short, passive-aggressive quip in a separate reply.
+3. Open the thread for the answers or Notifications for run progress. Use Share to open the workspace on another device with its link or QR code.
+
+Anyone with the workspace link can access its contents. Share it only with people you want to have access.
+
+## How it works
+
+The React frontend talks to a Hono API backed by SQLite. Agent runs queue in SQLite and execute one at a time on a shared private Fly Sprite. Pi reads the thread and can retrieve public pages or supported text attachments. Model calls go through the Fly OpenAI connector, which holds the provider key. Tigris stores attachments in a private bucket.
+
+The planned Fly deployment uses a Fly Machine to serve the app and a Fly Volume for SQLite.
+
 ## Run locally
+
+Use Node.js 24 or newer. Install both packages and copy the environment template.
+
 ```bash
-./dev.sh          # backend on :8787, frontend on :5173
+npm ci --prefix backend
+npm ci --prefix frontend
+cp backend/.env.example backend/.env
+./dev.sh
 ```
-Copy `backend/.env.example` to `backend/.env` and fill in the values.
- 
-## Known limitations
-- **No login.** Anyone with the workspace link has full access, and links can't be revoked. Don't store private info.
-- **Shared Sprite.** The Free plan allows 3 Sprites, so all workspaces share one. Agents keep no data on it.
-- **One machine.** SQLite on one volume, so no high availability and a short restart on deploy.
-- **Free plan.** Fly's Free plan includes $5 of usage a month. Going over moves the account to pay-as-you-go. Model usage is billed separately by OpenAI.
-- **Basic link and file reading.** Pages that need JavaScript or a login may not load. Long pages and files are cut off, and only some file types are supported.
-- **Models can be wrong.** Message, page and file text are sent to OpenAI.
-- **One agent per message**, and no memory across threads.
-## Future work
-Real login and link rotation, more file types, streaming replies, channel-wide digests, search and tags.
- 
+
+Open `http://localhost:5173`. The backend listens on port 8787. For agent runs, configure the Sprites token, shared Sprite name, and authorized OpenAI connector in `backend/.env`. See [backend setup](backend/README.md) for agent and attachment configuration.
+
+[API contract](plan/API-CONTRACT.md) · [Product spec](plan/SPEC.md) · [Remaining milestones](plan/MILESTONES.md)

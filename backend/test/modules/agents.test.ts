@@ -3,11 +3,25 @@ import { PassThrough } from 'node:stream'
 import { SpritesClient, type Sprite } from '@fly/sprites'
 import { setTimeout } from 'node:timers/promises'
 import { expect, onTestFinished, test, vi } from 'vitest'
+import { z } from 'zod'
 import { createApp } from '../../src/app.js'
 import { openDatabase } from '../../src/db/client.js'
 import { migrateDatabase } from '../../src/db/migrate.js'
 import type { AgentRunner } from '../../src/modules/agents/agents.runner.js'
-import { createFlyAgentRunner, createSpriteRunner, recheckSpriteResult } from '../../src/sprites/sprite-runner.js'
+import { createFlyAgentRunner, recheckSpriteResult } from '../../src/sprites/sprite-runner.js'
+
+const resultSchema = z.object({ reply: z.string().min(1).max(4_000) })
+
+interface SpriteTransport {
+  execute(name: string, payload: string, signal?: AbortSignal, report?: Parameters<AgentRunner>[2]): Promise<string>
+}
+
+function createSpriteRunner(transport: SpriteTransport): AgentRunner {
+  return async ({ spriteName, agent, basePrompt, mode, context }, signal, report) => {
+    const result = await transport.execute(spriteName, JSON.stringify({ agent, basePrompt, mode, context }), signal, report)
+    return resultSchema.parse(JSON.parse(result)).reply
+  }
+}
 
 function setup() {
   const database = openDatabase(':memory:')

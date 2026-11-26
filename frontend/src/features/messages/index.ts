@@ -1,5 +1,4 @@
 export { Composer } from './components/composer'
-export { ComposerField } from './components/composer-field'
 export { MessageItem } from './components/message-item'
 export { MessageList } from './components/message-list'
 export { ThreadPanel } from './components/thread-panel'

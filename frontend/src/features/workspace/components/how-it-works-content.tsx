@@ -1,55 +1,36 @@
 import { Link } from 'react-router'
 import { buttonVariants } from '@/components/ui/button'
-import { sampleRequest } from '../fixtures'
 
 export function HowItWorksContent({ action }: { action: { to: string; label: string } }) {
   return (
     <article className="mx-auto max-w-2xl space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">How Threadmark works</h1>
-        <p className="mt-3 text-muted-foreground">Save what you find, then ask an agent about it when you need it.</p>
-      </div>
-
-      <ol className="list-decimal space-y-5 pl-5 marker:font-semibold marker:text-link">
-        <li className="pl-2">
-          <h2 className="font-semibold">Save a link or note</h2>
-          <p className="mt-1 text-muted-foreground">Create a workspace and drop an article or a note into a channel like #reading-list.</p>
-        </li>
-        <li className="pl-2">
-          <h2 className="font-semibold">Ask in a thread</h2>
-          <p className="mt-1 text-muted-foreground">
-            Reader is ready in every workspace. It summarizes a saved link or note in up to 50 words.
-            Send the link with this mention, or use it in a reply to a saved article:
-          </p>
-          <p className="mt-2 rounded-md bg-accent px-3 py-2 font-medium text-accent-foreground">{sampleRequest.body}</p>
-        </li>
-        <li className="pl-2">
-          <h2 className="font-semibold">Keep the answer with the source</h2>
-          <p className="mt-1 text-muted-foreground">
-            The answer appears in the same thread. Open Notifications to follow progress or see why a run failed.
-          </p>
-        </li>
-      </ol>
-
-      <section aria-labelledby="fly-workflow-title">
-        <h2 id="fly-workflow-title" className="text-xl font-semibold">What runs on Fly</h2>
-        <p className="mt-2 text-muted-foreground">
-          Agent runs share one private Fly Sprite and run one at a time. Each run gets its own working directory.
-          Pi reads the thread and any relevant public page linked there, calls the model through the Fly OpenAI
-          connector, and sends the answer back to Threadmark. Fly holds the OpenAI key.
+      <section aria-labelledby="how-it-works-title">
+        <h1 id="how-it-works-title" className="text-3xl font-bold tracking-tight sm:text-4xl">How it works</h1>
+        <p className="mt-3 text-muted-foreground">
+          Save links, notes, and files in channels. Mention <span className="font-medium text-link">@reader</span> to
+          summarize, or create your own agent. Replies stay in the thread. Track progress in Notifications.
         </p>
-        <a href="https://fly.io/sprites/ecosystem/#use-sprites-with-openai" referrerPolicy="no-referrer"
-          className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-link underline-offset-4 hover:underline">
-          Fly’s OpenAI connector guide
-        </a>
       </section>
 
-      <div>
-        <p className="mb-3 text-sm text-muted-foreground">
-          Your workspace link grants access. Share it only with people you want to have that access.
+      <section aria-labelledby="stack-title">
+        <h2 id="stack-title" className="text-xl font-semibold">Stack</h2>
+        <p className="mt-2 text-muted-foreground [&_strong]:font-semibold [&_strong]:text-foreground">
+          <strong>React</strong> + <strong>Hono</strong>. Hosted on <strong>Fly Machines</strong>, with{' '}
+          <strong>SQLite</strong> on a <strong>Fly Volume</strong> and files in <strong>Tigris</strong>. Agents use{' '}
+          <strong>Pi</strong> on <strong>Fly Sprites</strong> through the <strong>Fly OpenAI connector</strong>.
         </p>
-        <Link to={action.to} className={buttonVariants({ className: 'min-h-11' })}>{action.label}</Link>
-      </div>
+      </section>
+
+      <section aria-labelledby="limitations-title">
+        <h2 id="limitations-title" className="text-xl font-semibold">Limitations</h2>
+        <ul className="mt-2 list-disc space-y-2 pl-5 text-muted-foreground">
+          <li>Your workspace link is your access key. Anyone with it can enter.</li>
+          <li>Agents run one at a time, so replies may queue.</li>
+          <li>Agents can read public pages and supported text files.</li>
+        </ul>
+      </section>
+
+      <Link to={action.to} className={buttonVariants({ className: 'min-h-11' })}>{action.label}</Link>
     </article>
   )
 }

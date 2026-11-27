@@ -1,4 +1,4 @@
-import { Bell, CircleHelp, Library, Menu, X } from 'lucide-react'
+import { Bell, CircleHelp, Library, Menu, QrCode, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { brand } from '@/app/brand'
@@ -52,7 +52,7 @@ export function WorkspaceFrame({ workspaceKey, channels, agents, filesEnabled }:
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Sidebar className="h-dvh">
           <div className="flex min-h-15 shrink-0 items-center justify-between px-3">
-            <WorkspaceMenu workspaceKey={workspaceKey} onSelect={() => setOpenMobile(false)} />
+            <WorkspaceMenu workspaceKey={workspaceKey} />
             {isMobile && <Button variant="ghost" size="icon-sm" className="size-11 hover:bg-sidebar-accent hover:text-white"
               aria-label="Close" onClick={() => setOpenMobile(false)}><X aria-hidden /></Button>}
           </div>
@@ -77,6 +77,17 @@ export function WorkspaceFrame({ workspaceKey, channels, agents, filesEnabled }:
             <ChannelList workspaceKey={workspaceKey} channels={channels} onCreate={openCreate}
               onSelect={() => setOpenMobile(false)} />
             <WorkspaceAgents workspaceKey={workspaceKey} agents={agents} onSelect={() => setOpenMobile(false)} />
+          </div>
+          <div className="shrink-0 border-t border-sidebar-border p-3">
+            <NavLink to={`${workspacePath(workspaceKey)}/share`} onClick={() => setOpenMobile(false)}
+              className={({ isActive }) => cn('flex min-h-11 items-center gap-3 rounded-md px-3 py-3 text-sm',
+                isActive ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'hover:bg-sidebar-accent hover:text-white')}>
+              <QrCode aria-hidden className="size-5 shrink-0" />
+              <span className="min-w-0">
+                <span className="block font-medium">Open on another device</span>
+                <span className="mt-0.5 block text-xs opacity-80">Scan a QR code or copy your link</span>
+              </span>
+            </NavLink>
           </div>
         </Sidebar>
         <Outlet context={{ workspaceKey, channels, agents, filesEnabled, onCreate: openCreate, onChannelUpdated: cacheChannel, onChannelDeleted } satisfies WorkspaceContext} />

@@ -1,11 +1,10 @@
-import { ChevronDown, Copy, ExternalLink } from 'lucide-react'
+import { ChevronDown, Copy } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { brand } from '@/app/brand'
 import { workspacePath } from '@/app/paths'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
-export function WorkspaceMenu({ workspaceKey, onSelect }: { workspaceKey: string; onSelect: () => void }) {
+export function WorkspaceMenu({ workspaceKey }: { workspaceKey: string }) {
   const route = workspacePath(workspaceKey)
   const [copyStatus, setCopyStatus] = useState('')
 
@@ -29,9 +28,6 @@ export function WorkspaceMenu({ workspaceKey, onSelect }: { workspaceKey: string
           <ChevronDown aria-hidden className="size-4 shrink-0 opacity-80" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-52" align="start">
-          <DropdownMenuItem render={<Link to={`${route}/share`} onClick={onSelect} />}>
-            <ExternalLink aria-hidden />Open on another device
-          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => void copyLink()}><Copy aria-hidden />Copy link</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

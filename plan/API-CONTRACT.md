@@ -134,6 +134,7 @@ Run steps are ordered from earliest to latest. They report queue, Sprite, worker
 | `/` | Landing: create workspace, join box, "continue" if a key is saved |
 | `/how-it-works` | Public guide to Threadmark and its Fly Sprite workflow |
 | `/join` | Join box (paste a key or full link) |
+| `/receive-share` | Installed Android PWA receives GET `title`, `text`, and `url` shares. Preview and explicitly save links/text to the last saved workspace's `unsorted` channel using the existing message endpoint. No saved workspace: ask the user to open one first and share again. |
 | `/w/:key` | Redirects to the built-in `unsorted` channel |
 | `/w/:key/c/:channelId` | Channel: message list, composer, thread panel |
 | `/w/:key/c/:channelId/t/:messageId` | Same, with a thread open |

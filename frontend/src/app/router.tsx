@@ -3,7 +3,7 @@ import { AgentLibraryPage, AgentPage } from '@/features/agents'
 import { ChannelPage } from '@/features/channels'
 import { NotificationsPage } from '@/features/notifications'
 import {
-  JoinPage, LandingPage, PublicHowItWorksPage, SharePage, WorkspaceHome, WorkspaceHowItWorksPage, WorkspaceLayout,
+  JoinPage, LandingPage, PublicHowItWorksPage, ReceiveSharePage, SharePage, WorkspaceHome, WorkspaceHowItWorksPage, WorkspaceLayout,
 } from '@/features/workspace'
 import { NotFoundPage } from '@/pages/not-found-page'
 import { howItWorksPath } from './paths'
@@ -12,6 +12,7 @@ export const router = createBrowserRouter([
   { path: '/', element: <LandingPage /> },
   { path: howItWorksPath, element: <PublicHowItWorksPage /> },
   { path: '/join', element: <JoinPage /> },
+  { path: '/receive-share', element: <ReceiveSharePage /> },
   {
     path: '/w/:key',
     element: <WorkspaceLayout />,

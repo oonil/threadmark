@@ -7,6 +7,7 @@ import { workspacePath } from '@/app/paths'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { WorkspaceContext } from '../components/workspace-frame'
+import { InstallApp } from '../components/install-app'
 
 export function SharePage() {
   const { workspaceKey } = useOutletContext<WorkspaceContext>()
@@ -50,6 +51,7 @@ export function SharePage() {
             <QRCodeSVG value={link} size={192} marginSize={4} title="Scan to open this workspace" />
           </figure>
         )}
+        <InstallApp />
       </div>
     </main>
   )

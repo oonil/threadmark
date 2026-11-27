@@ -25,7 +25,7 @@ const storage = env.BUCKET_NAME && env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCES
     direct: env.TIGRIS_DIRECT_UPLOADS === 'true',
   })
   : undefined
-const app = createApp(database, { storage, agentRunner, spriteName: env.SPRITE_NAME, piModel: env.OPENAI_BASE_URL && env.OPENAI_MODEL || undefined,
+const app = createApp(database, { storage, agentRunner, adminResetToken: env.ADMIN_RESET_TOKEN, spriteName: env.SPRITE_NAME, piModel: env.OPENAI_BASE_URL && env.OPENAI_MODEL || undefined,
   signal: shutdown.signal, trustFlyProxy: Boolean(env.FLY_APP_NAME) })
 if (env.FRONTEND_DIST) serveFrontend(app, env.FRONTEND_DIST)
 

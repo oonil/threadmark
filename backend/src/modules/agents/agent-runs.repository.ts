@@ -98,6 +98,15 @@ export function createAgentRunsRepository(database: Database.Database) {
   )
 
   return {
+    hasActiveRuns: () => Boolean(database.prepare<[], { count: number }>(
+      "SELECT COUNT(*) AS count FROM agent_runs WHERE status IN ('queued', 'working')",
+    ).get()!.count),
+    savedLocations: () => database.prepare<[], { runId: string; spriteName: string; workspaceId: string | null; startedAt: number | null }>(
+      `SELECT r.id AS runId, COALESCE(r.sprite_name, w.sprite_name) AS spriteName,
+        CASE WHEN r.sprite_name IS NOT NULL THEN r.workspace_id ELSE NULL END AS workspaceId, r.started_at AS startedAt
+        FROM agent_runs r JOIN workspaces w ON w.id = r.workspace_id
+        WHERE r.started_at IS NOT NULL AND COALESCE(r.sprite_name, w.sprite_name) IS NOT NULL`,
+    ).all(),
     transaction: <T>(operation: () => T) => database.transaction(operation).immediate(),
     insert: (run: StoredRun) => insert.run(run),
     countWorkspace: (workspaceId: string, since: string) => countWorkspace.get(workspaceId, since)!.count,

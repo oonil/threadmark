@@ -43,4 +43,10 @@ npm run build --prefix backend
 
 Open `http://localhost:8787`. Hono serves the built frontend and the API on this port. On Fly, the root Dockerfile packages both builds. Copy `fly.toml.example` to the ignored `fly.toml` and put the deployment’s app name there. Set integration credentials with Fly secrets.
 
+## Operator reset
+
+`/admin/reset` is a protected page for wiping **all** workspaces. Set `ADMIN_RESET_TOKEN` to at least 32 random characters in Fly secrets to enable it. You can stage this variable using the local ignored `env.sh`, then run `fly deploy` to apply it. Keep that token private and enter it only in the reset form, along with `DELETE ALL WORKSPACES`. Opening the page does not delete anything.
+
+The reset removes workspace data, tracked Tigris attachments, and saved Sprite run results. It keeps the Fly app, volume, secrets, built-in templates, and backups. Wait for agent jobs to finish first. Direct uploads must expire before resetting. Other API requests are blocked during cleanup. If cleanup fails, database records remain for retry, although some external files may already have been removed. Run only one backend instance. This is application-data deletion, not forensic erasure of backups or disk contents.
+
 [API contract](plan/API-CONTRACT.md) · [Product spec](plan/SPEC.md) · [Remaining milestones](plan/MILESTONES.md)

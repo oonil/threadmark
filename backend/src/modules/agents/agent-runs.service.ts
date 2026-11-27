@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createId } from '../../shared/ids.js'
+import { AppError } from '../../shared/errors.js'
 import type { AgentReplyMeta, RunProgress } from '../../shared/types.js'
 import type { FilesService } from '../files/files.service.js'
 import type { MessagesService } from '../messages/messages.service.js'
@@ -109,6 +110,15 @@ export function createAgentRunsService(
   schedule()
 
   return {
+    assertResetReady() {
+      if (repository.hasActiveRuns()) throw new AppError('UNAVAILABLE', 'Wait for queued and working agent runs to finish before resetting.')
+      if (repository.savedLocations().length && !runner?.cleanup) throw new AppError('UNAVAILABLE', 'Configure the Sprite runner before resetting saved agent results.')
+    },
+    async removeAllSavedResults() {
+      for (const { workspaceId, ...location } of repository.savedLocations()) {
+        await runner!.cleanup!({ ...location, ...(workspaceId ? { workspaceId } : {}) })
+      }
+    },
     notifications: repository.notifications,
     post(workspaceId: string, channelId: string, parentId: string | null, body: string, clientAddress: string, fileIds: string[] = []) {
       const agents = library.mentioned(workspaceId, body)

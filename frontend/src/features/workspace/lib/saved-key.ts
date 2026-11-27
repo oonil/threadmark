@@ -23,3 +23,11 @@ export function forgetSavedWorkspace(key: string) {
     // The redirect still works when storage is unavailable.
   }
 }
+
+export function clearSavedWorkspace() {
+  try {
+    localStorage.removeItem(storageName)
+  } catch {
+    // Workspace shortcuts are optional.
+  }
+}

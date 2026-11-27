@@ -36,6 +36,12 @@ type AgentTemplate = { name: string; displayName: string; description: string; i
 
 ## Endpoints
 
+### POST /api/admin/reset
+
+Destructive operator-only reset for the single backend instance. Disabled unless `ADMIN_RESET_TOKEN` is configured with at least 32 characters. Requires `Authorization: Bearer <ADMIN_RESET_TOKEN>` and JSON `{ "confirmation": "DELETE ALL WORKSPACES" }`. Missing/incorrect credentials or disabled configuration return 404 `NOT_FOUND`; repeated incorrect attempts return 429 `RATE_LIMITED`. Tokens must never appear in URLs, storage, logs, or responses. A supplied Origin must match the request host.
+
+Returns `200 { "ok": true }` only after deleting all workspace rows, channels (including unsorted), messages, installed agents, runs, file records, tracked Tigris objects, and saved Sprite run results. Built-in agent templates, infrastructure, secrets, and backups are retained. Existing links stop working; creating a new workspace still works. Refuse with 503 `UNAVAILABLE` while runs/other API requests are active, direct-upload URLs are still valid, cleanup dependencies are unavailable, or external cleanup fails. During reset other API requests receive 503; health remains available. External cleanup can partially complete on failure; retain database records for retry. GET requests never reset anything. This is application-data deletion, not forensic erasure of backups or storage media.
+
 ### GET /api/health
 `200 { "ok": true }`
 
@@ -135,6 +141,7 @@ Run steps are ordered from earliest to latest. They report queue, Sprite, worker
 | `/how-it-works` | Public guide to Threadmark and its Fly Sprite workflow |
 | `/join` | Join box (paste a key or full link) |
 | `/receive-share` | Installed Android PWA receives GET `title`, `text`, and `url` shares. Preview and explicitly save links/text to the last saved workspace's `unsorted` channel using the existing message endpoint. No saved workspace: ask the user to open one first and share again. |
+| `/admin/reset` | Operator reset form: password input for admin token, exact typed confirmation, explicit destructive submit, and success/failure state. No navigation link or automatic submission. |
 | `/w/:key` | Redirects to the built-in `unsorted` channel |
 | `/w/:key/c/:channelId` | Channel: message list, composer, thread panel |
 | `/w/:key/c/:channelId/t/:messageId` | Same, with a thread open |

@@ -27,6 +27,10 @@ import { createWorkspacesRepository } from './modules/workspaces/workspaces.repo
 import { createWorkspacesRoutes, getWorkspaceRoutes } from './modules/workspaces/workspaces.routes.js'
 import { createWorkspacesService } from './modules/workspaces/workspaces.service.js'
 import { handleError, notFound } from './shared/error-handler.js'
+import { createAdminRepository } from './modules/admin/admin.repository.js'
+import { createAdminService } from './modules/admin/admin.service.js'
+import { createAdminController } from './modules/admin/admin.controller.js'
+import { createAdminRoutes } from './modules/admin/admin.routes.js'
 
 export function createApp(database: Database.Database, options: {
   storage?: FileStorage
@@ -35,6 +39,7 @@ export function createApp(database: Database.Database, options: {
   spriteName?: string
   signal?: AbortSignal
   trustFlyProxy?: boolean
+  adminResetToken?: string
 } = {}) {
   const channels = createChannelsService(createChannelsRepository(database))
   const library = createAgentLibraryService(createAgentLibraryRepository(database), Boolean(options.agentRunner && options.spriteName), options.piModel)
@@ -43,6 +48,7 @@ export function createApp(database: Database.Database, options: {
   const files = createFilesService(createFilesRepository(database), options.storage, options.signal)
   const runs = createAgentRunsService(createAgentRunsRepository(database), messages, library, files, options.agentRunner, options.signal, options.piModel, options.spriteName)
   const workspaceController = createWorkspacesController(workspaces, channels, library.installed, files.enabled)
+  const admin = createAdminService(createAdminRepository(database), files, runs, options.adminResetToken)
 
   const workspace = new Hono<WorkspaceEnv>()
     .use('*', resolveWorkspace(workspaces))
@@ -56,7 +62,13 @@ export function createApp(database: Database.Database, options: {
   return new Hono()
     .onError(handleError)
     .notFound(notFound)
+    .use('/api/*', async (context, next) => {
+      if (context.req.path === '/api/health') return next()
+      const leave = admin.enterRequest()
+      try { await next() } finally { leave() }
+    })
     .route('/api', healthRoutes)
+    .route('/api', createAdminRoutes(admin, createAdminController(admin)))
     .route('/api', createWorkspacesRoutes(workspaceController))
     .route('/api/w/:key', workspace)
 }

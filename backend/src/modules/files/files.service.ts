@@ -55,6 +55,13 @@ export function createFilesService(repo: ReturnType<typeof createFilesRepository
   }
 
   return {
+    assertResetReady() {
+      if (repo.resetFiles().length && !storage) throw new AppError('UNAVAILABLE', 'Configure file storage before resetting workspaces with attachments.')
+      if (storage?.direct && repo.hasLiveUploadUrls()) throw new AppError('UNAVAILABLE', 'Wait for direct-upload links to expire before resetting.')
+    },
+    async removeAllStoredFiles() {
+      for (const file of repo.resetFiles()) await configured().remove(file.storageKey)
+    },
     enabled: Boolean(storage),
     async start(workspaceId: string, channelId: string, filename: string, size: number, address: string) {
       const store = configured()

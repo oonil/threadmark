@@ -53,6 +53,10 @@ export function createFilesRepository(db: Database.Database) {
   const purge = db.prepare<[string, number]>('DELETE FROM files WHERE id = ? AND message_id IS NULL AND expires_at <= ?')
 
   return {
+    resetFiles: () => db.prepare<[], { storageKey: string }>('SELECT storage_key AS storageKey FROM files').all(),
+    hasLiveUploadUrls: () => Boolean(db.prepare<[number], { count: number }>(
+      "SELECT COUNT(*) AS count FROM files WHERE uploader = 'user' AND created_at + 360000 > ?",
+    ).get(Date.now())!.count),
     transaction: <T>(operation: () => T) => db.transaction(operation).immediate(),
     draft, download, thread, insert, usage, perWorkspace, perClient, markReady, discard, attach, expired, purge,
   }

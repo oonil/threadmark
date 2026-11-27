@@ -7,3 +7,4 @@ export { WorkspaceHome } from './pages/workspace-home'
 export { WorkspaceLayout } from './pages/workspace-layout'
 
 export { workspaceKeys } from './hooks/use-workspace'
+export { clearSavedWorkspace } from './lib/saved-key'

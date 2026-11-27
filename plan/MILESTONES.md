@@ -12,6 +12,8 @@ Use the [API contract](API-CONTRACT.md) for API work and the [product spec](SPEC
 
 ### Deployment
 
+- Add the explicitly requested operator reset at `/admin/reset`, protected by a separate secret and typed confirmation. Never wipe production data during implementation or verification.
+
 - Serve the built React app from Hono with a browser-route fallback that preserves API errors.
 - Add the Node 24 container and Fly configuration. Run one backend instance with SQLite on a Fly Volume at `/data/app.db`.
 - Configure the private shared Sprite, OpenAI connector, and Tigris settings. Keep credentials in Fly secrets.

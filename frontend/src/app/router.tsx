@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import { AgentLibraryPage, AgentPage } from '@/features/agents'
+import { AdminResetPage } from '@/features/admin'
 import { ChannelPage } from '@/features/channels'
 import { NotificationsPage } from '@/features/notifications'
 import {
@@ -13,6 +14,7 @@ export const router = createBrowserRouter([
   { path: howItWorksPath, element: <PublicHowItWorksPage /> },
   { path: '/join', element: <JoinPage /> },
   { path: '/receive-share', element: <ReceiveSharePage /> },
+  { path: '/admin/reset', element: <AdminResetPage /> },
   {
     path: '/w/:key',
     element: <WorkspaceLayout />,

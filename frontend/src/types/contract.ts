@@ -18,7 +18,7 @@ export type Message = {
 }
 
 export type AgentRunStatus = 'queued' | 'working' | 'completed' | 'failed'
-export type AgentRunMode = 'mock' | 'pi'
+type AgentRunMode = 'mock' | 'pi'
 export type RunStep = { stage: string; createdAt: string; statusCode?: number }
 export type AgentRun = {
   id: string

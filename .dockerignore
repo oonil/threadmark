@@ -1,0 +1,13 @@
+**
+!frontend/
+!frontend/**
+!backend/
+!backend/**
+**/node_modules
+**/dist
+**/coverage
+**/data
+**/.env*
+**/.DS_Store
+**/*.db*
+**/*.sqlite*

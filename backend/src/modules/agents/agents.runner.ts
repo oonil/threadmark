@@ -1,6 +1,6 @@
 import type { AgentSettings, Attachment, RunProgress } from '../../shared/types.js'
 
-export type AgentArtifact = { filename: string; text: string }
+type AgentArtifact = { filename: string; text: string }
 export type AgentResult = string | { reply: string; artifact: AgentArtifact }
 
 export type AgentContext = {

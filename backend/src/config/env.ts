@@ -3,6 +3,7 @@ import { z } from 'zod'
 const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   DATABASE_PATH: z.string().trim().min(1).default('./data/app.db'),
+  FRONTEND_DIST: z.string().trim().min(1).optional(),
   SPRITE_NAME: z.string().trim().optional(),
   SPRITES_API_TOKEN: z.string().trim().optional(),
   OPENAI_BASE_URL: z.string().trim().optional(),

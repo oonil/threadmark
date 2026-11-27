@@ -66,6 +66,22 @@ async function createThread(app: App) {
   return { base, messages, channelId: channels[0].id, rootId: message.id as string }
 }
 
+test('runs Uncle with his Thanksgiving persona without exposing thread content', async () => {
+  const { boot } = setup()
+  const runner = vi.fn<AgentRunner>().mockResolvedValue('Christ, kid. Pass the damn turkey.')
+  const app = boot(runner)
+  const { messages, rootId } = await createThread(app)
+  await app.post(messages, { body: '@uncle how is the weather', parentId: rootId })
+
+  await vi.waitFor(() => expect(runner).toHaveBeenCalledTimes(1))
+  const input = runner.mock.calls[0][0]
+  expect(input.basePrompt).toContain('Swear casually and often')
+  expect(input.context).toEqual({
+    root: '', recent: [],
+    request: 'Someone at Thanksgiving dinner is asking for help. Respond in character according to your base prompt, including its profanity and attitude.',
+  })
+})
+
 test('runs thread mentions FIFO on the same workspace Sprite and scopes notifications', async () => {
   const { boot, database } = setup()
   const releases: Array<() => void> = []

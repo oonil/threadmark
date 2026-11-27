@@ -71,7 +71,7 @@ export function createAgentRunsService(
       report(run.id, { stage: 'working' })
       const personaOnly = run.agent === 'uncle'
       const context = personaOnly
-        ? { root: '', recent: [], request: 'Make a short, playful, passive-aggressive quip about someone asking for help.' }
+        ? { root: '', recent: [], request: 'Someone at Thanksgiving dinner is asking for help. Respond in character according to your base prompt, including its profanity and attitude.' }
         : run.contextJson ? JSON.parse(run.contextJson) as AgentContext
           : messages.context(run.channelId, run.threadId, run.triggerId, run.request)
       const attachments = personaOnly ? undefined : await files.agentInputs(run.workspaceId, run.channelId, run.threadId)

@@ -209,7 +209,7 @@ export default function (pi) {
 }
 `
 
-export function gatewayUrl(value) {
+function gatewayUrl(value) {
   const url = new URL(value)
   const match = url.pathname.match(/^\/v1\/gateway\/openai\/([A-Za-z0-9_-]+)(?:\/v1(?:\/chat\/completions)?)?\/?$/)
   if (url.origin !== 'https://api.sprites.dev' || !match ||
@@ -337,7 +337,7 @@ async function runPi(directory, model, basePrompt, task, report, tools, settings
   })
 }
 
-export async function checkScope(gateway, model, basePrompt, context, settings, report) {
+async function checkScope(gateway, model, basePrompt, context, settings, report) {
   report({ stage: 'checking_scope' })
   try {
     const response = await fetch(gateway, {
@@ -415,11 +415,7 @@ export async function runPiTask({ baseUrl, model, basePrompt, context, settings 
       try { return [JSON.parse(line)] } catch { return [] }
     })
     const assistant = decoded.filter(event => event.type === 'message_end' && event.message?.role === 'assistant').at(-1)
-    let answer = assistant?.message?.content?.filter(item => item.type === 'text').map(item => item.text).join(' ') ?? ''
-    if (personaOnly) {
-      answer = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(answer)]
-        .slice(0, 3).map(({ segment }) => segment).join('')
-    }
+    const answer = assistant?.message?.content?.filter(item => item.type === 'text').map(item => item.text).join(' ') ?? ''
     const artifact = await readFile(join(directory, 'output.json'), 'utf8')
       .then(JSON.parse, error => { if (error.code !== 'ENOENT') throw error })
     return {

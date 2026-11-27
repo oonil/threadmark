@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server'
 import { createApp } from './app.js'
 import { openDatabase } from './db/client.js'
 import { loadEnv } from './config/env.js'
+import { serveFrontend } from './frontend.js'
 import { createTigrisStorage } from './modules/files/files.storage.js'
 import { createFlyAgentRunner } from './sprites/sprite-runner.js'
 
@@ -26,8 +27,9 @@ const storage = env.BUCKET_NAME && env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCES
   : undefined
 const app = createApp(database, { storage, agentRunner, spriteName: env.SPRITE_NAME, piModel: env.OPENAI_BASE_URL && env.OPENAI_MODEL || undefined,
   signal: shutdown.signal, trustFlyProxy: Boolean(env.FLY_APP_NAME) })
+if (env.FRONTEND_DIST) serveFrontend(app, env.FRONTEND_DIST)
 
-const server = serve({ fetch: app.fetch, port: env.PORT }, ({ port }) => {
+const server = serve({ fetch: app.fetch, hostname: '0.0.0.0', port: env.PORT }, ({ port }) => {
   console.log(`Threadmark backend listening on port ${port}`)
 })
 

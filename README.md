@@ -33,4 +33,14 @@ cp backend/.env.example backend/.env
 
 Open `http://localhost:5173`. The backend listens on port 8787. For agent runs, configure the Sprites token, shared Sprite name, and authorized OpenAI connector in `backend/.env`. See [backend setup](backend/README.md) for agent and attachment configuration.
 
+## Preview the production build
+
+```bash
+npm run build --prefix frontend
+npm run build --prefix backend
+(cd backend && FRONTEND_DIST=../frontend/dist npm start)
+```
+
+Open `http://localhost:8787`. Hono serves the built frontend and the API on this port. On Fly, the root Dockerfile packages both builds. Copy `fly.toml.example` to the ignored `fly.toml` and put the deployment’s app name there. Set integration credentials with Fly secrets.
+
 [API contract](plan/API-CONTRACT.md) · [Product spec](plan/SPEC.md) · [Remaining milestones](plan/MILESTONES.md)
